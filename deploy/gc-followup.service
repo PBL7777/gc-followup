@@ -1,0 +1,17 @@
+[Unit]
+Description=GC Follow-up app (P.B.L Transport)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gcapp
+Group=gcapp
+WorkingDirectory=/home/gcapp/gc-followup
+Environment=PYTHONUTF8=1
+Environment=TZ=Asia/Kolkata
+ExecStart=/home/gcapp/gc-followup/venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

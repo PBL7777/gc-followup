@@ -41,6 +41,10 @@ def init_db():
     sync.setup(con)
     con.execute("""CREATE TABLE IF NOT EXISTS sessions(
         token TEXT PRIMARY KEY, username TEXT, expires_at TEXT)""")
+    try:
+        con.execute("ALTER TABLE gc_pending ADD COLUMN invoice_date TEXT")
+    except Exception:
+        pass
     con.execute("""CREATE TABLE IF NOT EXISTS upload_links(
         token TEXT PRIMARY KEY, gc_no TEXT, created_by TEXT, created_at TEXT, expires_at TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS gc_docs(
@@ -613,7 +617,7 @@ UNASSIGNED = "(Unassigned)"
 BILL_PENDING = ("Bill Pending", "Bill Not Posted")
 BILL_ALL = BILL_PENDING + ("Bill Completed",)
 # field groups hidden from people who do not have the matching access
-F_BILL = ["bill_value", "freight_amt", "sjv_no", "invoice_no", "bill_state", "ack_received"]
+F_BILL = ["bill_value", "freight_amt", "sjv_no", "invoice_no", "invoice_date", "bill_state", "ack_received"]
 F_TRACK = ["tracking_link", "intu_last_ping", "intu_location", "intu_dist_km", "intu_eta", "intu_sim",
            "intu_operator", "intu_reached_at", "intu_lat", "intu_lon"]
 F_TRACK_OR_EWAY = ["intu_end_time", "intu_ended_by", "intu_trip_status"]
@@ -899,6 +903,14 @@ INACT_STAGES = [("phy", "Physical Ack Pending", ("Physical Ack Pending",)),
                 ("bill", "Billing stage (Bill Pending / Not Posted)", ("Bill Pending", "Bill Not Posted"))]
 
 
+def _ack_age(s):
+    """Days since an Ack Received date (DD-MM-YYYY); None when there is no date."""
+    try:
+        return (datetime.now().date() - datetime.strptime((s or "").strip(), "%d-%m-%Y").date()).days
+    except Exception:
+        return None
+
+
 def _inactive_gcs(con):
     """Open GCs (bill not completed) whose ORIGINAL Operation Incharge is no longer Active in Plum, grouped by that person."""
     import re as _re
@@ -914,7 +926,7 @@ def _inactive_gcs(con):
     cols = {r[1] for r in con.execute("PRAGMA table_info(gc_pending)")}
     opcol = "COALESCE(NULLIF(oper_incharge_gc,''), oper_incharge)" if "oper_incharge_gc" in cols else "oper_incharge"
     for g in con.execute("SELECT gc_no, vehicle_no, party, from_city, to_city, gc_date, trip_status, gc_status, unloaded_on, intu_trip_status, "
-                         "driver_name, driver_phone, " + opcol + " AS op, oper_incharge AS cur FROM gc_pending "
+                         "driver_name, driver_phone, ack_received, " + opcol + " AS op, oper_incharge AS cur FROM gc_pending "
                          "WHERE status!='Cleared' AND COALESCE(trip_status,'')!='Bill Completed'"):
         op = (g["op"] or "").strip()
         s = st.get(op.lower())
@@ -924,6 +936,7 @@ def _inactive_gcs(con):
         un = (g["unloaded_on"] or "") not in bad or (g["gc_status"] or "") in ("UnLoaded", "Acknowledged", "Bal Payment")
         d["stage"] = next((k for k, _, vals in INACT_STAGES if (g["trip_status"] or "") in vals), "other")
         d["unl_not_ended"] = (g["intu_trip_status"] == "Reached but Not Ended") and un
+        d["ack_age"] = _ack_age(g["ack_received"])
         out.setdefault(op, []).append(d)
     return out, mapped
 
@@ -960,7 +973,7 @@ def inactive_owner_gcs(name: str, stage: str = "", admin: dict = Depends(admin_u
         lst = [g for g in lst if g["unl_not_ended"]]
     elif stage:
         lst = [g for g in lst if g["stage"] == stage]
-    return [{k: g[k] for k in ("gc_no", "vehicle_no", "party", "from_city", "to_city", "gc_date", "trip_status", "gc_status", "driver_name", "driver_phone")} for g in lst]
+    return [{k: g[k] for k in ("gc_no", "vehicle_no", "party", "from_city", "to_city", "gc_date", "trip_status", "gc_status", "driver_name", "driver_phone", "ack_received", "ack_age")} for g in lst]
 
 
 class InactiveAssign(BaseModel):
@@ -1225,7 +1238,7 @@ def list_gc(scope: str = "", user: str = Depends(current_user)):
             g.unloading_date, g.pod_file, g.unload_incharge, g.vehicle_owner, g.backend_exec, g.posted_by, g.transit_days, g.vehicle_reached,
             g.vehicle_reached_time, g.unl_plcmnt, g.unl_plcmnt_time, g.unloaded_on, g.ack_received,
             g.bill_value, g.sales_person, g.load_status, g.start_date, g.trip_status,
-            g.tracking_link, g.intu_end_time, g.intu_ended_by, g.sjv_no, g.invoice_no, g.bill_state, g.ewb_no, g.ewb_date, g.ewb_upto, g.intu_ewb_upto, g.intu_ewb_ext, g.intu_ewb_list, g.intu_last_ping, g.intu_location, g.intu_dist_km, g.intu_eta, g.intu_sim,
+            g.tracking_link, g.intu_end_time, g.intu_ended_by, g.sjv_no, g.invoice_no, g.invoice_date, g.bill_state, g.ewb_no, g.ewb_date, g.ewb_upto, g.intu_ewb_upto, g.intu_ewb_ext, g.intu_ewb_list, g.intu_last_ping, g.intu_location, g.intu_dist_km, g.intu_eta, g.intu_sim,
             g.intu_operator, g.intu_trip_status, g.intu_reached_at, g.intu_lat, g.intu_lon, g.owner_mobile, g.cus_load_name, g.cus_load_mobile, g.cus_unl_name, g.cus_unl_mobile,
             COALESCE(NULLIF(v.driver_name,''), g.driver_name) AS driver_name,
             COALESCE(NULLIF(v.driver_phone,''), g.driver_phone) AS driver_phone,
@@ -1618,7 +1631,7 @@ def make_uplink(gc_no: str, request: Request, user: str = Depends(current_user))
     else:
         token = secrets.token_urlsafe(18)
         exp = (datetime.now() + timedelta(days=LINK_DAYS)).isoformat(timespec="seconds")
-        con.execute("INSERT INTO upload_links VALUES(?,?,?,?,?)", (token, gc_no, user, now, exp))
+        con.execute("INSERT INTO upload_links(token,gc_no,created_by,created_at,expires_at) VALUES(?,?,?,?,?)", (token, gc_no, user, now, exp))
         con.commit()
     con.close()
     pub = public_base()

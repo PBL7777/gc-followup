@@ -82,7 +82,7 @@ def setup(con):
     for c in ['intu_last_ping', 'intu_location', 'intu_dist_km', 'intu_eta', 'intu_sim', 'intu_operator', 'intu_trip_status', 'intu_reached_at', 'intu_lat', 'intu_lon', 'intu_ewb_upto', 'intu_ewb_ext', 'intu_ewb_list']:
         if c not in have:
             con.execute(f"ALTER TABLE gc_pending ADD COLUMN {c} TEXT")
-    for c in ['sjv_no', 'bill_state', 'invoice_no', 'intu_end_time', 'intu_ended_by']:
+    for c in ['sjv_no', 'bill_state', 'invoice_no', 'invoice_date', 'intu_end_time', 'intu_ended_by']:
         if c not in have:
             con.execute(f"ALTER TABLE gc_pending ADD COLUMN {c} TEXT")
     con.execute("""CREATE TABLE IF NOT EXISTS followup_notes(
@@ -547,7 +547,7 @@ def sync_intu_ended(con, limit=3000):
 
 
 # ---------- Billing status (GC_PROFITABILITY_REPORT): SJV Number present = Bill Completed ----------
-PROFIT_GC_IDX, PROFIT_SJV_IDX, PROFIT_INV_IDX = 10, 56, 25   # "GC Control No", "SJV Number", "Invoice No"
+PROFIT_GC_IDX, PROFIT_SJV_IDX, PROFIT_INV_IDX, PROFIT_INVDT_IDX = 10, 56, 25, 26   # ..., "Invoice No", "Invoice Date"   # "GC Control No", "SJV Number", "Invoice No"
 
 
 def fetch_profit_chunk(d1, d2):
@@ -578,19 +578,21 @@ def sync_billing(con):
                 inv = str(x[PROFIT_INV_IDX]).strip()
                 sjv = "" if sjv in ("0", "None") else sjv
                 inv = "" if inv in ("0", "None") else inv
+                idt = str(x[PROFIT_INVDT_IDX]).strip() if len(x) > PROFIT_INVDT_IDX else ""
+                idt = "" if idt in ("0", "None", "00-00-0000") else idt
                 if gc and (gc not in found or (inv and not found[gc][1])):
-                    found[gc] = (sjv, inv)
+                    found[gc] = (sjv, inv, idt)
             end = start - timedelta(days=1)
         # The report attaches a stray SJV to GCs that have no invoice (verified in ERP: GC 1941724 has none),
         # so an SJV only counts when the GC itself has an invoice.
         # Invoice + SJV    = posted               -> Bill Completed
         # Invoice, no SJV  = created, not posted  -> Bill Not Posted
         # no Invoice       = not billed           -> Bill Not Completed (any SJV is ignored)
-        for gc, (sjv, inv) in found.items():
+        for gc, (sjv, inv, idt) in found.items():
             if not inv:
                 sjv = ""
             state = "Bill Completed" if (inv and sjv) else "Bill Not Posted" if inv else "Bill Not Completed"
-            con.execute("UPDATE gc_pending SET sjv_no=?, invoice_no=?, bill_state=? WHERE gc_no=?", (sjv, inv, state, gc))
+            con.execute("UPDATE gc_pending SET sjv_no=?, invoice_no=?, invoice_date=?, bill_state=? WHERE gc_no=?", (sjv, inv, idt if inv else "", state, gc))
         # PBL Own Loads are billed with an ONV invoice and never get an SJV: invoice = Bill Completed
         con.execute("UPDATE gc_pending SET bill_state='Bill Completed' WHERE bill_state='Bill Not Posted' AND load_status='Own Loads'")
         # at ANY stage: posted = Bill Completed, created-not-posted = Bill Not Posted

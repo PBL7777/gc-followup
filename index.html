@@ -176,7 +176,9 @@
   @media (prefers-reduced-motion:reduce){.stat,.gc,.btn,.hbtn,.acts a,.acts button{transition:none}.stat:hover,.gc:hover{transform:none}}
 
   /* ===== Mobile app layer (phones): swipe slides, compact header, bottom bar. Colours unchanged ===== */
-  .topsearch{position:relative;margin:2px 0 12px}
+  .topsearch{position:relative;margin:2px 0 12px;display:flex;gap:8px;align-items:stretch}
+  .topsearch input#q{flex:1;min-width:0;width:auto!important}
+  .topsearch .topclr{white-space:nowrap;border-radius:14px;padding:0 14px}
   .topsearch .ti{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none;z-index:1}
   .topsearch input#q{display:block;width:100%;box-sizing:border-box;padding:14px 16px 14px 48px!important;text-indent:0!important;border:1.5px solid var(--line);border-radius:14px;background:#fff;font:500 15px Poppins,system-ui,sans-serif;box-shadow:var(--shadow);margin:0}
   .topsearch input#q:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(139,30,43,.12)}
@@ -285,7 +287,7 @@
 </nav>
 
 <main>
-  <div class="topsearch"><svg class="ti" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8B1E2B" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" autocomplete="off" placeholder="Search GC / vehicle / party / driver / WO" oninput="page=1;srchMode();show()"></div>
+  <div class="topsearch"><svg class="ti" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8B1E2B" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" autocomplete="off" placeholder="Search GC / vehicle / party / driver / WO" oninput="page=1;srchMode();show()"><button class="btn sec topclr" type="button" onclick="clearFilters()" title="Clear all filters and search">Clear filters</button></div>
   <div class="stats" id="kpis"></div>
   <div class="hero" id="hero"><div class="hv" id="hv"></div><div class="hd" id="hd"></div></div>
   <div class="stats" id="refcards"></div>
@@ -337,6 +339,7 @@
   <div class="meta" id="newdocs" onclick="setDoc('new')" style="display:none;cursor:pointer;font-weight:700;color:#1a7f37"></div>
   <div class="meta" id="mine" style="display:none;font-weight:600;color:var(--brand)"></div>
   <div class="meta" id="meta"></div>
+  <div id="brk"></div>
   <div class="list" id="list"></div>
   <button class="more" id="more" onclick="page++;show()" style="display:none">Show more</button>
 </main>
@@ -359,6 +362,7 @@ const tel=p=>String(p||'').replace(/[^\d+]/g,'');
 const NOTES={
  'Total No of Trips':'All GCs of the year loaded from Plum. Same number as the "All" card below.',
  'Trips In-Transit':'GCs whose Plum status is In-Transit (vehicle is on the road, not yet at the unloading point).',
+ 'Intu Check Status':'GCs whose Plum GC status is Intu Check Status (Plum is waiting for the IntuTrack check of the vehicle).',
  'Not Added in IntuTrack':'In-Transit GCs that have no IntuTrack tracking link, so the vehicle is not being tracked.',
  'Billing Value':'Sum of the bill value of the GCs in the current list.',
  'Data Last Refreshed':'Time of the last data pull from Plum, IntuTrack and Webtel.',
@@ -414,7 +418,7 @@ const NOTES={
 };
 const GUIDE=[
  ['Top cards',['Total No of Trips','Trips In-Transit','Not Added in IntuTrack','Billing Value','Data Last Refreshed','Next Refresh']],
- ['Status as per Plumbee',['All','Bill Pending','Bill Not Posted','Bill Completed','In-Transit','LR yet to be Booked','Physical Ack Pending','Waiting for Ack Soft Copy','Waiting for Unloading','Waiting for Gate-Entry','Ack Not Received','Inform to Naidu','Not Billable Yet']],
+ ['Status as per Plumbee',['All','Bill Pending','Bill Not Posted','Bill Completed','In-Transit','LR yet to be Booked','Physical Ack Pending','Waiting for Ack Soft Copy','Waiting for Unloading','Waiting for Gate-Entry','Ack Not Received','Inform to Naidu','Not Billable Yet','Intu Check Status']],
  ['Bill pending: PBL own loads vs other customers',['PBL Own Loads','Other Customers']],
  ['Documents from drivers',['Docs Requested - Pending','Pending More Than 3 Hours','Docs Received','New Docs (Not Opened Yet)']],
  ['E-way bill expiry (In-Transit trips)',['Expired','Expires Today','Expires Tomorrow','Within 3 Days','Valid']],
@@ -607,6 +611,8 @@ function renderStats(){
   $('stats').innerHTML=tile('',rows.length,'blue')+TRIP.filter(k=>counts[k]||cur===k).map(k=>tile(k,counts[k]||0,'')).join('')
   if(can('bill')){ const nb=filtered('bill').filter(g=>g.bill_view==='Not Billable Yet').length;
     $('stats').innerHTML+=`<div class="stat amber ${bstat==='Not Billable Yet'?'on':''}" onclick="setBill('Not Billable Yet')"><b>${nb}</b><span>Not Billable Yet</span></div>`; }
+  { const ni=rows.filter(g=>(g.gc_status||'')==='Intu Check Status').length;
+    $('stats').innerHTML+=`<div class="stat amber ${quick==='intuchk'?'on':''}" onclick="setQuick('intuchk')"><b>${ni}</b><span>Intu Check Status</span></div>`; }
   const drows=filtered('bucket'), dc={};
   drows.forEach(g=>dc[g.bucket]=(dc[g.bucket]||0)+1);
   $('dstats').innerHTML=BUCKETS.map(k=>`<div class="stat ${k==='Ontime'?'blue':'red'} ${bucket===k?'on':''}" onclick="setBucket('${k}')"><b>${dc[k]||0}</b><span>${k}</span></div>`).join('');
@@ -1025,7 +1031,7 @@ function setIstat(k){ istat=(istat===k?'':k); page=1; show(); }
 function setSstat(k){ sstat=(sstat===k?'':k); page=1; show(); }
 function setStatus(k){ $('fs').value = ($('fs').value===k?'':k); page=1; show(); }
 function setBucket(k){ bucket=(bucket===k?'':k); page=1; show(); }
-function kpiGo(k){ $('fs').value=(k==='all'?'':'In-Transit'); quick=(k==='nolink'?'nolink':''); page=1; show(); }
+function kpiGo(k){ $('fs').value=(k==='all'||k==='intuchk'?'':'In-Transit'); quick=(k==='nolink'?'nolink':k==='intuchk'?'intuchk':''); page=1; show(); }
 function setQuick(k){quick=(quick===k?'':k);page=1;load()}
 
 function opts(sel, key){
@@ -1050,7 +1056,9 @@ let pk=null;
 function openPicker(id){
   const counts={};
   const shown={};
-  all.forEach(g=>[...new Set(PICK[id].vals(g).filter(Boolean).map(v=>v.trim()).filter(Boolean).map(v=>{const k=v.toLowerCase();shown[k]=shown[k]||v;return k}))]
+  /* counts follow the other filters (status, dates, ...) but not this picker's own selection */
+  const keep=$(id).value; $(id).value=''; let base; try{ base=filtered(); }finally{ $(id).value=keep; }
+  base.forEach(g=>[...new Set(PICK[id].vals(g).filter(Boolean).map(v=>v.trim()).filter(Boolean).map(v=>{const k=v.toLowerCase();shown[k]=shown[k]||v;return k}))]
     .forEach(k=>counts[shown[k]]=(counts[shown[k]]||0)+1));
   pk={id,items:Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0],undefined,{sensitivity:'base'}))};
   $('pktitle').textContent=PICK[id].title; $('pksearch').value='';
@@ -1107,6 +1115,7 @@ function filtered(ign){
     if(fd && (!d || d<fd)) return false;
     if(td && (!d || d>td)) return false;
     if(!pm('fo',g.oper_incharge,g.unload_incharge)||!pm('fe',g.backend_exec)||!pm('fsp',g.sales_person)||!pm('fc',g.party)||!pm('fv',g.vehicle_owner)||!pm('fb',g.owner_name)) return false;
+    if(quick==='intuchk' && (g.gc_status||'')!=='Intu Check Status') return false;
     if(quick==='nolink' && !(g.trip_status==='In-Transit'&&!g.tracking_link)) return false;
     if(quick==='late' && !(g.days>3)) return false;
     if(quick==='hold' && !g.hold_remarks) return false;
@@ -1135,7 +1144,7 @@ function card(g){
     <div class="sub">${esc(g.from_city)} → ${esc(g.to_city)} · ${esc(g.gc_date)}</div>
     <div class="sub">🚛 ${esc(g.vehicle_no)} · ${esc(g.driver_name)}</div>
     <div style="margin-top:5px"><span class="tag" style="font-weight:700">${esc(g.trip_status)}</span><span class="tag">${esc(g.gc_status)}</span>${g.pod_file?'<span class="tag">📎 POD</span>':''}${g.rn_cat?`<span class="tag" style="background:#d97706;color:#fff">${esc(g.rn_cat)} · ${g.rn_days}d</span>`:''}${g.docs_new_n>0?`<span class="tag" style="background:#1a7f37;color:#fff">🆕 ${g.docs_new_n} new doc(s)</span>`:g.docs_n?`<span class="tag">📎 ${g.docs_n} doc(s)</span>`:''}${g.doc_over?'<span class="tag" style="background:#b32424;color:#fff">⏳ Docs pending 3h+</span>':g.doc_pend?`<span class="tag" style="background:#d97706;color:#fff">⏳ Docs requested ${when(g.docs_req_at)}</span>`:''}</div>
-    ${g.bill_view?`<div class="sub" style="margin-top:5px">🧾 <b style="color:${g.bill_view==='Bill Completed'?'#1a7f37':g.bill_view==='Bill Pending'?'#b32424':'#b7791f'}">${g.bill_view}</b>${g.invoice_no?' · Inv '+esc(g.invoice_no):''}${g.sjv_no?' · SJV '+esc(g.sjv_no):''}</div>`:''}
+    ${g.bill_view?`<div class="sub" style="margin-top:5px">🧾 <b style="color:${g.bill_view==='Bill Completed'?'#1a7f37':g.bill_view==='Bill Pending'?'#b32424':'#b7791f'}">${g.bill_view}</b>${g.invoice_no?' · '+(isPinv(g.invoice_no)?'Proforma Inv ':'Inv ')+esc(g.invoice_no):''}${g.sjv_no?' · SJV '+esc(g.sjv_no):''}</div>`:''}
     <div class="mini">
       <div><i>Transit Days</i>${num(g.transit_days)||'-'}</div>
       ${can('bill')?`<div><i>Bill Value</i>${g.bill_num?inr(g.bill_num):'-'}</div>`:''}
@@ -1170,7 +1179,7 @@ function openWheel(no){
   A.push(['\u{1F4DD}','Note',()=>openGc(no)]);
   A.push(['\u{1F4AC}','WhatsApp',()=>waAlert(no),1]);
   A.push(['\u2709','Mail',()=>waAlert(no,'mail'),1]);
-  A.push(['\u{1F465}','Teams',()=>waAlert(no,'teams'),1]);
+  A.push(['\u{1F465}','Teams',()=>teamsCall(no),1]);
   const n=A.length, cx=150, cy=150, R=146, r=62, step=2*Math.PI/n, st=-Math.PI/2-step/2;
   const pt=(rad,a)=>[cx+rad*Math.cos(a),cy+rad*Math.sin(a)];
   let segs='';
@@ -1190,14 +1199,43 @@ function openWheel(no){
 function wheelHot(i){ const a=(window.WHEEL||[])[i]; const t=document.getElementById('wc2'); if(a&&t) t.textContent='\u2192 '+a[1]; }
 function closeWheel(){ const d=document.getElementById('wheel'); if(d) d.remove(); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeWheel(); });
-async function waAlert(no,ch){
-  const g=all.find(x=>x.gc_no===no); if(!g) return;
-  const w=null;
+function teamsCallOther(no,call){
+  const v=($('tcX').value||'').trim().toLowerCase(); if(!v){ toast('Type a name or e-mail'); return; }
+  const L=window.PEOPLE||[];
+  const hit=L.find(x=>(x.email||'').toLowerCase()===v)||L.find(x=>(x.name||'').toLowerCase()===v)||L.find(x=>(x.name||'').toLowerCase().indexOf(v)>=0);
+  const em=hit?hit.email:(v.indexOf('@')>0?v:'');
+  if(!em){ toast('Person not found. Type the e-mail address.'); return; }
+  if(hit&&!hit.internal){ toast('Teams works only for people inside the company'); return; }
+  if(call) logC(no,'teams','other','call');
+  window.open('https://teams.microsoft.com/l/'+(call?'call':'chat')+'/0/0?users='+encodeURIComponent(em)+(call?'':'&message='+(window._TM||'')),'_blank','noopener');
+}
+async function teamsCall(no){
   try{
-    const r=await fetch('/api/gc/'+encodeURIComponent(no)+'/contacts'); const all0=await r.json();
-    if(!r.ok) throw new Error((all0&&all0.detail)||'Failed');
-    const d=all0.map(c=>Object.assign(c,{ok:!!(ch==='mail'?c.email:ch==='teams'?(c.email&&c.internal):c.mobile)}));
-    if(!d.some(c=>c.ok)){ toast(ch==='teams'?'No team member with an e-mail is linked to this GC. Map the Plum name and e-mail on the Team page.':ch==='mail'?'No e-mail found for this GC. Map the Plum name and e-mail on the Team page.':'No mobile number found for this GC. Map the Plum name and mobile on the Team page.'); return; }
+    const r=await fetch('/api/gc/'+encodeURIComponent(no)+'/contacts'); const L=await r.json();
+    if(!r.ok) throw new Error((L&&L.detail)||'Failed');
+    const P=L.filter(c=>c.email&&c.internal);
+    const gg=all.find(x=>x.gc_no===no); const TM=encodeURIComponent(gg?gcMsgText(gg).replace(/\*/g,''):''); window._TM=TM;
+    if(!P.length){ toast('No team member with an e-mail is linked to this GC. Map the Plum name and e-mail on the Team page.'); return; }
+    closeCompose();
+    const row=c=>{ const u=encodeURIComponent(c.email);
+      return '<div class="rc" style="display:flex;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;margin-bottom:8px;background:#fff">'
+       +'<div style="flex:1;min-width:0"><div style="font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--brand)">'+esc(c.label)+'</div>'
+       +'<div style="font-weight:600;font-size:14px;overflow-wrap:anywhere">'+esc(c.name||'-')+'</div><div class="sub" style="overflow-wrap:anywhere">'+esc(c.email)+'</div></div>'
+       +'<a class="btn" target="_blank" rel="noopener" href="https://teams.microsoft.com/l/call/0/0?users='+u+'" onclick="logC(\''+esc(no)+'\',\'teams\',\''+esc(c.label)+'\',\'call\')" style="text-decoration:none">Call</a>'
+       +'<a class="btn sec" target="_blank" rel="noopener" href="https://teams.microsoft.com/l/chat/0/0?users='+u+'&message='+TM+'" style="text-decoration:none">Chat</a></div>'; };
+    const o=document.createElement('div'); o.id='cmp';
+    o.innerHTML='<div class="cbox"><div class="row ch"><h3 style="margin:0">Teams &middot; GC '+esc(no)+'</h3><button class="btn sec" onclick="closeCompose()">&#10005;</button></div>'
+      +'<div class="cb"><button class="btn" type="button" style="width:100%;margin-bottom:12px" onclick="waAlert(\''+esc(no)+'\',\'teams\')">&#9993; Send GC alert message</button>'
+      +'<div class="sub" style="margin:0 0 8px">Or choose a person to call or chat in Teams.</div>'+P.map(row).join('')
+      +'<div class="sub" style="margin:10px 0 4px">Call another person (optional)</div>'
+      +'<div style="display:flex;gap:6px"><input id="tcX" list="tcPeople" autocomplete="off" placeholder="Type a name or e-mail" style="flex:1;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px">'
+      +'<button class="btn" type="button" onclick="teamsCallOther(\''+esc(no)+'\',1)">Call</button><button class="btn sec" type="button" onclick="teamsCallOther(\''+esc(no)+'\',0)">Chat</button></div>'
+      +'<datalist id="tcPeople"></datalist></div></div>';
+    document.body.appendChild(o);
+    fetch('/api/people').then(r=>r.ok?r.json():[]).then(L=>{ window.PEOPLE=L; $('tcPeople').innerHTML=L.filter(x=>x.internal).map(x=>'<option value="'+esc(x.email)+'">'+esc(x.name)+'</option>').join(''); }).catch(()=>{});
+  }catch(e){ toast(e.message||'Failed'); }
+}
+function gcMsgText(g){
     const act={[RNC[0]]:'Vehicle is near the destination. Please confirm gate entry and update Reached At Gate in Plum.',[RNC[1]]:'Vehicle is at the gate. Please follow up unloading and update Unloaded On in Plum.',[RNC[2]]:'Unloading is done in Plum but the IntuTrack trip is still running. Please end the trip in IntuTrack.'};
     const cat=g.rn_cat||('Follow-up: '+(g.trip_status||'GC'));
     const L=['*'+(g.rn_cat?'Action needed: ':'')+cat+'*','',
@@ -1213,6 +1251,18 @@ async function waAlert(no,ch){
     if(g.tracking_link) L.push('','*IntuTrack link:*',g.tracking_link);
     L.push('','Thank you.');
     const msg=L.join('\n');
+  return msg;
+}
+async function waAlert(no,ch){
+  const g=all.find(x=>x.gc_no===no); if(!g) return;
+  const w=null;
+  try{
+    const r=await fetch('/api/gc/'+encodeURIComponent(no)+'/contacts'); const all0=await r.json();
+    if(!r.ok) throw new Error((all0&&all0.detail)||'Failed');
+    const d=all0.map(c=>Object.assign(c,{ok:!!(ch==='mail'?c.email:ch==='teams'?(c.email&&c.internal):c.mobile)}));
+    if(!d.some(c=>c.ok)){ toast(ch==='teams'?'No team member with an e-mail is linked to this GC. Map the Plum name and e-mail on the Team page.':ch==='mail'?'No e-mail found for this GC. Map the Plum name and e-mail on the Team page.':'No mobile number found for this GC. Map the Plum name and mobile on the Team page.'); return; }
+    const cat=g.rn_cat||('Follow-up: '+(g.trip_status||'GC'));
+    const msg=gcMsgText(g);
     showCompose(g,ch||'wa',d,ch?msg.replace(/\*/g,''):msg,cat);
   }catch(e){ if(w) w.close(); toast(e.message||'Failed'); }
 }
@@ -1274,7 +1324,7 @@ function showCompose(g,ch,list,msg,cat){
     if(ch==='wa'&&$('cmpN')&&$('cmpN').value.trim()&&!window._cmpAddN()) return; const sel=selAll().map(i=>list[i]).filter(c=>c&&c.ok); const d=sel[0]; if(ch==='wa'&&!d&&!nums.length){ alert('Please tick at least one person, or add another mobile number.'); return; } const text=$('cmpText').value.trim(); if(!text){ toast('Message is empty'); return; }
     if(ch!=='wa'&&$('cmpX')&&$('cmpX').value.trim()){ const before=extra.length; window._cmpAdd(); if($('cmpX').value.trim()||extra.length===before) return; }
     if(ch!=='wa'&&!d&&!extra.length){ alert('Please tick at least one person, or add another person to forward to.'); return; }
-    if(ch==='wa'){ const all2=sel.map(c=>({role:c.role,mobile:c.mobile})).concat(nums.filter(n=>!sel.some(c=>c.mobile===n)).map(n=>({role:'other',mobile:n}))); const openOne=c=>{ logC(g.gc_no,'whatsapp',c.role||'driver',c.mobile); window.open('https://wa.me/91'+c.mobile+'?text='+encodeURIComponent(text),'_blank'); };
+    if(ch==='wa'){ const all2=sel.map(c=>({role:c.role,mobile:c.mobile})).concat(nums.filter(n=>!sel.some(c=>c.mobile===n)).map(n=>({role:'other',mobile:n}))); const openOne=c=>{ const tx=text; logC(g.gc_no,'whatsapp',c.role||'driver',c.mobile); window.open('https://wa.me/91'+c.mobile+'?text='+encodeURIComponent(tx),'_blank'); };
       if(all2.length===1){ openOne(all2[0]); closeCompose(); return; }
       /* browsers allow only one pop-up per click, so each person gets his own button */
       const lbl=c=>{ const x=list.find(y=>y.mobile===c.mobile); return (x?x.label+' - '+(x.name||''):'Other number')+' ('+c.mobile+')'; };
@@ -1324,11 +1374,74 @@ function downloadCsv(){
   a.download='gc_list_'+new Date().toISOString().slice(0,10)+'.csv';
   document.body.appendChild(a);a.click();a.remove();
 }
+const brkDate=g=>pd(g.invoice_date)||pd(g.ack_received)||pd(g.unloaded_on)||pd(g.gc_date);
+const brkFmt=d=>d?String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear():'-';
+const brkAge=d=>d?Math.max(0,Math.floor((Date.now()-d.getTime())/86400000)):'-';
+const isPinv=n=>/\/(PINV|PSEZ)\//i.test(n||'');
+let BRKBY='fo';
+const BRKF={fo:['Operation Incharge',g=>g.oper_incharge],fe:['Backend Executive',g=>g.backend_exec],fc:['Customer',g=>g.party]};
+function brkTab(k){ BRKBY=k; show(); }
+function brkPick(i){ const el=$(BRKBY); el.value=window._BRK[i]; el.dataset.exact='1'; page=1; show(); }
+function brkAll(){ const el=$(BRKBY); el.value=''; el.dataset.exact=''; page=1; show(); }
+function brkCsv(){ const L=window._NOINV||[]; csvDl('ack_received_not_billed.csv',['GC Control No','Customer','Vehicle','Operation Incharge','Backend Executive','Ack Received On','Age (days)','Bill Value'],L.map(g=>[g.gc_no,g.party,g.vehicle_no,g.oper_incharge,g.backend_exec,g.ack_received,brkAge(pd(g.ack_received)),g.bill_num||0])); }
+const SLABS=[['Today',0],['Yesterday',1],['2 to 5 days',5],['6 to 7 days',7],['1 Week (8-14 days)',14],['2 Weeks (15-21 days)',21],['More than 2 Weeks (22+ days)',1e9]];
+function slabRow(rows,dateOf){
+  const c=SLABS.map(()=>0); let nd=0;
+  rows.forEach(g=>{ const d=dateOf(g); if(!d){ nd++; return; } const a=brkAge(d); const i=SLABS.findIndex(s=>a<=s[1]); c[i<0?c.length-1:i]++; });
+  const T='style="padding:6px 10px;border-bottom:2px solid #ccc;text-align:center;font-size:12px"', V='style="padding:8px 10px;text-align:center;font-size:18px;font-weight:700"';
+  return `<div style="overflow-x:auto;margin:6px 0 8px"><table style="border-collapse:collapse;min-width:520px"><tr>${SLABS.map(s=>`<th ${T}>${s[0]}</th>`).join('')}${nd?`<th ${T}>No date</th>`:''}<th ${T}>Total</th></tr><tr>${c.map(n=>`<td ${V}>${n}</td>`).join('')}${nd?`<td ${V}>${nd}</td>`:''}<td ${V}>${rows.length}</td></tr></table></div>`;
+}
+function gcSection(rows){
+  if(!rows.length) return '';
+  const BV=can('bill');
+  const L=rows.slice().sort((a,b)=>{ const x=pd(a.ack_received),y=pd(b.ack_received); return (x?x.getTime():9e15)-(y?y.getTime():9e15); });
+  window._NOINV=L;
+  const TH='style="text-align:left;padding:6px 10px;border-bottom:2px solid #ccc;white-space:nowrap"', TD='style="padding:6px 10px;border-bottom:1px solid #eee"';
+  const body=L.map(g=>{ const d=pd(g.ack_received), age=brkAge(d);
+    return `<tr><td ${TD}><a href="#" data-g="${esc(g.gc_no)}" style="color:var(--brand);font-weight:700" onclick="openGc(this.dataset.g);return false">${esc(g.gc_no)}</a></td><td ${TD}>${esc(g.party||'-')}</td><td ${TD}>${esc(g.vehicle_no||'-')}</td><td ${TD}>${esc(g.oper_incharge||'-')}</td><td ${TD}>${esc(g.backend_exec||'-')}</td><td ${TD} style="white-space:nowrap">${esc(d?brkFmt(d):'-')}</td><td ${TD}><b style="color:${age>30?'#b32424':'inherit'}">${age}</b></td>${BV?`<td style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right">${inr(g.bill_num||0)}</td>`:''}</tr>`; }).join('');
+  const tv=L.reduce((a,g)=>a+(g.bill_num||0),0);
+  return `<div style="margin:12px 0 4px;font-weight:700;color:#b32424">Ack received, invoice not created (age from Ack Received date) &middot; ${L.length} GC(s) <button type="button" class="btn sec" onclick="brkCsv()" style="padding:3px 10px;font-size:12px;margin-left:8px">&#11015; CSV</button></div>${slabRow(L,g=>pd(g.ack_received))}`;
+}
+function renderBrk(r){
+  const b=$('brk'); if(!b) return;
+  const on=$('fs').value||quick||nstat||bucket||istat||sstat||ewstat||ewchk||bstat||ltstat||dstat||rnstat||$('fo').value||$('fe').value||$('fc').value;
+  if(!on||!r.length){ b.innerHTML=''; return; }
+  const F=BRKF[BRKBY], BV=can('bill');
+  const hasInv=g=>!!(g.invoice_no||'').trim();
+  const TH='style="text-align:right;padding:6px 10px;border-bottom:2px solid #ccc"', THL='style="text-align:left;padding:6px 10px;border-bottom:2px solid #ccc"';
+  const TD='style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right"', TDB='style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;font-weight:700"', TDN='style="padding:6px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"';
+  window._BRK=[];
+  // inv = true: invoice created (age from invoice date); false: invoice not created (age from Ack Received date)
+  const section=(rows,inv)=>{
+    if(!rows.length) return '';
+    const dateOf=inv?(g=>pd(g.invoice_date)||pd(g.ack_received)||pd(g.unloaded_on)||pd(g.gc_date)):(g=>pd(g.ack_received)||pd(g.unloaded_on)||pd(g.gc_date));
+    const c={}, shown={};
+    rows.forEach(g=>{ const v=(F[1](g)||'').trim()||'(Not assigned)'; const k=v.toLowerCase(); shown[k]=shown[k]||v;
+      const o=c[shown[k]]||(c[shown[k]]={n:0,v:0,inv:new Set(),pro:new Set(),old:null});
+      o.n++; o.v+=(g.bill_num||0); const iv=(g.invoice_no||'').trim().toLowerCase(); if(iv) (isPinv(iv)?o.pro:o.inv).add(iv);
+      const dd=dateOf(g); if(dd&&(!o.old||dd<o.old)) o.old=dd; });
+    const L=Object.entries(c).sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0]));
+    const base=window._BRK.length; L.forEach(x=>window._BRK.push(x[0]));
+    const all=new Set(rows.map(g=>(g.invoice_no||'').trim().toLowerCase()).filter(Boolean)), tinv=[...all].filter(x=>!isPinv(x)).length, tpro=all.size-tinv;
+    const ds=rows.map(dateOf).filter(Boolean), told=ds.length?new Date(Math.min.apply(null,ds.map(d=>d.getTime()))):null;
+    const tv=rows.reduce((a,g)=>a+(g.bill_num||0),0);
+    const head=`<tr><th ${THL}>${F[0]}</th><th ${TH}>GCs</th>${inv?`<th ${TH}>Invoices</th><th ${TH}>Proforma (PINV)</th>`:''}${BV?`<th ${TH}>Bill Value</th>`:''}<th ${TH}>${inv?'Oldest Invoice Date':'Oldest Ack Date'}</th><th ${TH}>Age (days)</th></tr>`;
+    const body=L.map((x,i)=>`<tr onclick="brkPick(${base+i})" style="cursor:pointer"><td style="padding:6px 10px;border-bottom:1px solid #eee">${esc(x[0])}</td><td ${TDB}>${x[1].n}</td>${inv?`<td ${TDB}>${x[1].inv.size}</td><td ${TDB}>${x[1].pro.size}</td>`:''}${BV?`<td ${TD}>${inr(x[1].v)}</td>`:''}<td ${TDN}>${brkFmt(x[1].old)}</td><td ${TDB}>${brkAge(x[1].old)}</td></tr>`).join('');
+    const tot=`<tr><td style="padding:6px 10px;font-weight:700">Total</td><td ${TDB.replace('border-bottom:1px solid #eee;','')}>${rows.length}</td>${inv?`<td ${TDB.replace('border-bottom:1px solid #eee;','')}>${tinv}</td><td ${TDB.replace('border-bottom:1px solid #eee;','')}>${tpro}</td>`:''}${BV?`<td ${TDB.replace('border-bottom:1px solid #eee;','')}>${inr(tv)}</td>`:''}<td ${TDB.replace('border-bottom:1px solid #eee;','').replace('text-align:right;','text-align:right;white-space:nowrap;')}>${brkFmt(told)}</td><td ${TDB.replace('border-bottom:1px solid #eee;','')}>${brkAge(told)}</td></tr>`;
+    return `<div style="margin:12px 0 4px;font-weight:700;color:${inv?'#1a7f37':'#b32424'}">${inv?'Invoice created':'Invoice not created (age from Ack Received date)'} &middot; ${rows.length} GC(s)</div>${slabRow(rows,dateOf)}<div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;max-width:1000px;font-size:14px">${head}${body}${tot}</table></div>`;
+  };
+  const withInv=r.filter(hasInv), noInv=r.filter(g=>!hasInv(g));
+  const tabs=Object.keys(BRKF).map(k=>`<button type="button" class="btn ${k===BRKBY?'':'sec'}" onclick="brkTab('${k}')" style="padding:6px 12px;font-size:13px">${BRKF[k][0]}</button>`).join(' ');
+  b.innerHTML=`<details open style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:0 0 12px;box-shadow:var(--shadow)"><summary style="cursor:pointer;font-weight:700;color:var(--brand)">${F[0]} wise &middot; ${r.length} GC(s)</summary>
+    <div style="margin:8px 0 4px;display:flex;gap:6px;flex-wrap:wrap">${tabs}</div>${gcSection(noInv)}${section(withInv,true)}
+    <div class="sub" style="margin-top:8px">Tap a name to see only that person's GCs.${$(BRKBY).value?' <a href="#" onclick="brkAll();return false">Show all</a>':''}</div></details>`;
+}
 function show(){
   renderStats();
   const r=filtered(), part=r.slice(0,page*PAGE);
   $('list').innerHTML=part.length?part.map(card).join(''):'<div class="empty">No GCs found</div>';
   $('more').style.display=r.length>part.length?'block':'none';
+  renderBrk(r);
   $('kpis').innerHTML=`<div class="stat blue" onclick="kpiGo('all')"><b>${r.length}</b><span>Total No of Trips</span></div><div class=\"stat\" onclick=\"kpiGo('transit')\"><b>${r.filter(g=>g.trip_status==='In-Transit').length}</b><span>Trips In-Transit</span></div>${can('trk')?`<div class=\"stat red\" onclick=\"kpiGo('nolink')\"><b>${r.filter(g=>g.trip_status==='In-Transit'&&!g.tracking_link).length}</b><span>Not Added in IntuTrack</span></div>`:''}${can('bill')?`<div class="stat"><b>${inr(r.reduce((a,g)=>a+g.bill_num,0))}</b><span>Billing Value</span></div>`:''}`;
   $('meta').textContent=`${r.length} trips shown` + ($('meta').dataset.sync?'  ·  '+$('meta').dataset.sync:'');
 }
