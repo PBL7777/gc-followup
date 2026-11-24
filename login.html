@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GC Follow-up – Login</title>
+<style>
+  :root{--brand:#8B1E2B;--brand-dark:#6b1621}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       font-family:system-ui,"Noto Sans Telugu",sans-serif;background:linear-gradient(160deg,var(--brand),var(--brand-dark))}
+  .card{background:#fff;width:min(360px,92vw);padding:28px 24px;border-radius:14px;box-shadow:0 10px 30px #0004}
+  .logo{text-align:center;margin-bottom:18px;color:var(--brand)}
+  .logo img{height:60px;display:block;margin:0 auto 8px}
+  .logo b{font-size:14px;letter-spacing:.3px}
+  .logo div{font-size:13px;color:#666;margin-top:4px}
+  label{font-size:13px;color:#444}
+  input{width:100%;padding:11px;margin:4px 0 14px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+  button{width:100%;padding:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:16px;cursor:pointer}
+  button:disabled{opacity:.6}
+  #err{color:#b32424;font-size:14px;min-height:20px;margin-top:10px;text-align:center}
+</style></head>
+<body>
+<form class="card" onsubmit="go(event)">
+  <div class="logo">
+    <img src="/assets/logo.png" alt="" onerror="this.remove()">
+    <b>P.B.L.TRANSPORT CORPORATION PRIVATE LIMITED</b>
+    <div>GC Follow-up App</div>
+  </div>
+  <label>Username</label><input id="u" autocomplete="username" required autofocus>
+  <label>Password</label><input id="p" type="password" autocomplete="current-password" required>
+  <button id="b">Login</button>
+  <div id="err"></div>
+</form>
+<script>
+async function go(e){
+  e.preventDefault();
+  const b=document.getElementById('b'), err=document.getElementById('err');
+  b.disabled=true; err.textContent='';
+  try{
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:u.value,password:p.value})});
+    if(r.ok){location.href='/';return;}
+    err.textContent=(await r.json()).detail||'Login failed';
+  }catch(_){err.textContent='Cannot connect to server';}
+  b.disabled=false;
+}
+</script>
+</body></html>

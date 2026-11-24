@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Team – GC Follow-up</title>
+<style>
+  :root{--brand:#8B1E2B;--bg:#f3f1ef;--muted:#6b6b6b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,"Segoe UI",sans-serif;background:var(--bg);color:#222}
+  header{background:var(--brand);color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  header h1{margin:0;font-size:17px}
+  header a{color:#fff;border:1px solid #fff8;padding:7px 11px;border-radius:7px;font-size:13px;text-decoration:none}
+  main{max-width:980px;margin:0 auto;padding:16px}
+  .card{background:#fff;border-radius:12px;padding:14px 16px;margin-bottom:14px;box-shadow:0 1px 3px #0001;border-left:4px solid var(--brand)}
+  .card h2{margin:0 0 4px;font-size:16px;color:var(--brand)}
+  .sub{font-size:12.5px;color:var(--muted);margin-bottom:10px}
+  label{font-size:12.5px;color:#444;display:block;margin:8px 0 3px}
+  input,select{padding:8px;border:1px solid #ccc;border-radius:7px;font-size:14px;width:100%}
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+  .chip{border:1px solid #d9c3c6;border-radius:20px;padding:5px 11px;font-size:13px;cursor:pointer;user-select:none;background:#fff}
+  .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .chip small{opacity:.75;margin-left:4px}
+  .btn{background:var(--brand);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-size:14px;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .btn.red{background:#b32424}
+  .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .chk{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:13.5px}
+  .chk input{width:auto}
+  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;display:none}
+  .card.off{opacity:.6;border-left-color:#999}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .bar input{flex:1;min-width:200px;width:auto}
+  .bar select{width:auto}
+  .tag.off{background:#e6e6e6;color:#666}
+  .tag{display:inline-block;background:#f3e3e5;color:var(--brand);border-radius:5px;padding:1px 7px;font-size:12px;margin-left:6px}
+</style></head>
+<body>
+<header><h1>Team &amp; Follow-up Mapping</h1><a href="/">← Back to GCs</a></header>
+<main>
+  <div class="card">
+    <h2>Add a person</h2>
+    <div class="sub">Create a login, then choose below which Backend Executive's GCs they follow up.</div>
+    <div class="row">
+      <div><label>Username</label><input id="nu" autocomplete="off"></div>
+      <div><label>Full name</label><input id="nn" autocomplete="off"></div>
+      <div><label>Password (min 6)</label><input id="np" type="password" autocomplete="new-password"></div>
+      <div><label>Role</label><select id="nr"><option value="exec">Executive (sees only mapped GCs)</option><option value="admin">Admin (sees all, manages team)</option></select></div>
+    </div>
+    <div class="actions"><button class="btn" onclick="addUser()">Add person</button></div>
+  </div>
+  <div class="bar">
+    <input id="q" placeholder="Search name, username, email, mobile..." oninput="applyFilter()">
+    <select id="sf" onchange="applyFilter()"><option value="">All</option><option value="1">Active</option><option value="0">Inactive</option></select>
+    <span id="cnt" class="sub" style="margin:0"></span>
+  </div>
+  <div id="users"></div>
+</main>
+<div id="toast"></div>
+<script>
+let EX=[], US=[], SP=[];
+const PRESETS=[['Billing Executive','pending',0,0],['Billing Manager','all',0,0],['Tracking Executive','none',1,0],
+               ['E-way / Tracking Follow-up','none',1,1],['Tracking Manager (all)','all',1,1]];
+function preset(i,k){
+  const c=$('u'+i), p=PRESETS[k], f=n=>c.querySelector(`[data-f=${n}]`);
+  f('perm_billing').value=p[1]; f('perm_tracking').checked=!!p[2]; f('perm_eway').checked=!!p[3]; f('perm_ewb_extend').checked=false;
+  toast(p[0]+' selected, press Save');
+}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
+async function api(u,opt){
+  const r=await fetch(u,opt);
+  if(r.status===401){location='/login';throw new Error('login')}
+  if(!r.ok){let m='Error';try{const d=(await r.json()).detail;m=Array.isArray(d)?d.map(x=>x.msg).join('; '):(d||m)}catch(_){}throw new Error(m)}
+  return r.json();
+}
+const post=(u,b,method='POST')=>api(u,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+async function load(){
+  const d=await api('/api/team'); EX=d.execs; US=d.users; SP=d.sales||[]; render();
+}
+function render(){
+  $('users').innerHTML=US.map((u,i)=>`
+  <div class="card ${u.active===false?'off':''}" id="u${i}" data-s="${esc([u.username,u.full_name,u.email,u.mobile,u.erp_userid].join(' ').toLowerCase())}" data-a="${u.active===false?0:1}">
+    <h2>${esc(u.full_name||u.username)} <span class="tag">${esc(u.username)}</span>${u.active===false?'<span class="tag off">Inactive</span>':''}</h2>
+    <div class="sub">${u.role==='admin'?'Admin: sees every GC and manages the team.':'Sees only GCs of the Backend Executives selected below.'}</div>
+    <div class="row">
+      <div><label>Full name</label><input data-f="full_name" value="${esc(u.full_name)}"></div>
+      <div><label>Role</label><select data-f="role" onchange="roleChg(${i},this.value)">
+        <option value="exec" ${u.role!=='admin'?'selected':''}>Executive</option>
+        <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option></select></div>
+      <div><label>Plum user ID (for remarks sent to Plum)</label><input data-f="erp_userid" value="${esc(u.erp_userid||'')}"></div>
+      <div><label>IntuTrack login (email shown in IntuTrack)</label><input data-f="intu_login" type="email" value="${esc(u.intu_login||'')}"></div>
+      <div><label>Mobile number (WhatsApp)</label><input data-f="mobile" type="tel" inputmode="numeric" maxlength="14" value="${esc(u.mobile||'')}"></div>
+      <div><label>Email</label><input data-f="email" type="email" value="${esc(u.email||'')}"></div>
+      <div><label>Login status</label><select data-f="active"><option value="1" ${u.active!==false?'selected':''}>Active (can log in)</option><option value="0" ${u.active===false?'selected':''}>Inactive (login blocked)</option></select></div>
+      <div><label>New password (leave empty to keep)</label><input data-f="password" type="password" autocomplete="new-password"></div>
+    </div>
+    <div id="map${i}" style="${u.role==='admin'?'display:none':''}">
+      <label>Access profile (what this person can see)</label>
+      <div class="chips">
+        ${PRESETS.map((p,k)=>`<span class="chip" onclick="preset(${i},${k})">${p[0]}</span>`).join('')}
+      </div>
+      <div class="row" style="margin-top:6px">
+        <div><label>Billing</label><select data-f="perm_billing">
+          <option value="none" ${u.perm_billing==='none'?'selected':''}>No billing details</option>
+          <option value="pending" ${u.perm_billing==='pending'?'selected':''}>Pending billing only</option>
+          <option value="all" ${u.perm_billing==='all'?'selected':''}>All billing (pending, not posted, completed)</option></select></div>
+        <div class="chk"><input type="checkbox" data-f="perm_tracking" ${u.perm_tracking?'checked':''}> Tracking (IntuTrack, location, SIM)</div>
+        <div class="chk"><input type="checkbox" data-f="perm_eway" ${u.perm_eway?'checked':''}> E-way bill (expiry, review)</div>
+        <div class="chk"><input type="checkbox" data-f="perm_ewb_extend" ${u.perm_ewb_extend?'checked':''}> E-way bill EXTENSION right (files extension with NIC)</div>
+      </div>
+      <label>Backend Executives followed by this person (open = not yet Bill Completed; total = all GCs of the year)</label>
+      <div class="chips">${EX.map(e=>`<span class="chip ${u.exec_names.some(n=>n.toLowerCase()===e.name.toLowerCase())?'on':''}" data-n="${esc(e.name)}" onclick="this.classList.toggle('on')">${esc(e.name)}<small>${e.open_gcs} open · ${e.all_gcs} total</small></span>`).join('')}</div>
+      <div class="chk"><input type="checkbox" data-f="view_all" ${u.view_all?'checked':''}> Allow "Show all GCs" switch (see and follow up GCs of others)</div>
+    </div>
+    <label>Plum Sales Person name(s) of this person (used to add them to GC e-mail / WhatsApp recipients)</label>
+    <div class="chips">${SP.filter(s=>(u.sales_names||[]).some(n=>n.toLowerCase()===s.name.toLowerCase())||!US.some(o=>o!==u&&(o.sales_names||[]).some(n=>n.toLowerCase()===s.name.toLowerCase()))).map(s=>`<span class="chip schip ${(u.sales_names||[]).some(n=>n.toLowerCase()===s.name.toLowerCase())?'on':''}" data-n="${esc(s.name)}" onclick="this.classList.toggle('on')">${esc(s.name)}<small>${s.gcs} GCs</small></span>`).join('')}</div>
+    <div class="actions">
+      <button class="btn" onclick="save(${i})">Save</button>
+      <button class="btn ghost" style="color:#b32424;border-color:#b32424" onclick="del(${i})">Delete</button>
+    </div>
+  </div>`).join('');
+  applyFilter();
+}
+function applyFilter(){
+  const q=($('q').value||'').trim().toLowerCase(), sf=$('sf').value; let n=0;
+  document.querySelectorAll('#users .card').forEach(c=>{
+    const ok=(!q||c.dataset.s.includes(q))&&(sf===''||c.dataset.a===sf); c.style.display=ok?'':'none'; if(ok)n++;
+  });
+  const act=US.filter(u=>u.active!==false).length;
+  $('cnt').textContent=n+' shown · '+act+' active · '+(US.length-act)+' inactive';
+}
+function roleChg(i,v){$('map'+i).style.display=v==='admin'?'none':''}
+async function save(i){
+  const c=$('u'+i), u=US[i], f=n=>c.querySelector(`[data-f=${n}]`);
+  try{
+    await post('/api/team/save',{username:u.username,role:f('role').value,full_name:f('full_name').value,erp_userid:f('erp_userid').value,intu_login:f('intu_login').value,mobile:f('mobile').value,email:f('email').value,
+      password:f('password').value||null,active:f('active').value==='1',view_all:!!(f('view_all')&&f('view_all').checked),
+      perm_billing:f('perm_billing')?f('perm_billing').value:'all',perm_tracking:f('perm_tracking')?f('perm_tracking').checked:true,perm_eway:f('perm_eway')?f('perm_eway').checked:true,perm_ewb_extend:!!(f('perm_ewb_extend')&&f('perm_ewb_extend').checked),
+      exec_names:[...c.querySelectorAll('#map'+i+' .chip.on:not(.schip)')].filter(x=>x.dataset.n).map(x=>x.dataset.n),
+      sales_names:[...c.querySelectorAll('.schip.on')].map(x=>x.dataset.n)});
+    toast('Saved'); await load();
+  }catch(e){toast(typeof e.message==='string'?e.message:'Save failed')}
+}
+async function del(i){
+  const u=US[i]; if(!confirm('Delete login '+u.username+'?'))return;
+  try{await api('/api/team/user/'+encodeURIComponent(u.username),{method:'DELETE'});toast('Deleted');await load()}catch(e){toast(e.message)}
+}
+async function addUser(){
+  try{
+    await post('/api/team/user',{username:$('nu').value,full_name:$('nn').value,password:$('np').value,role:$('nr').value});
+    ['nu','nn','np'].forEach(x=>$(x).value='');toast('Person added, now choose their Backend Executives');await load();
+  }catch(e){toast(e.message)}
+}
+load().catch(e=>{if(e.message!=='login')toast(e.message)});
+</script>
+</body></html>

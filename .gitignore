@@ -1,0 +1,44 @@
+# ---- secrets: NEVER commit these ----
+config.py
+certs/
+*.pem
+*.key
+*.pfx
+*.cer
+.env
+new_logins*.csv
+
+# ---- data ----
+gc_app.db
+gc_app.db-wal
+gc_app.db-shm
+*.db
+*.sqlite
+*.sqlite3
+uploads/
+ewb_cache/
+bill_pending_list.csv
+
+# ---- logs and temporary files ----
+*.log
+backup.log
+__pycache__/
+*.pyc
+*.part
+
+# ---- local tools and backups ----
+tools/
+gcapp/
+Daily Backup/
+*.zip
+*.bak
+
+# ---- files given by vendors (API manuals, Postman collections with keys) ----
+E Way Bill API Document/
+*.postman_collection.json
+
+# ---- editor / OS ----
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

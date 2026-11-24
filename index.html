@@ -1,0 +1,1745 @@
+<!doctype html>
+<html lang="te"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GC Follow-up – P.B.L.Transport</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--brand:#8B1E2B;--brand-dark:#6b1621;--late:#ffe1e1;--late-b:#b32424;--hold:#fff3b0;
+        --bg:#f4f1f1;--card:#fff;--text:#222;--muted:#666;--line:#e3dcdc;--blue:#2563eb;--amber:#d97706}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,"Noto Sans Telugu",sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+  header{position:sticky;top:0;z-index:5;background:var(--brand);color:#fff;padding:10px 14px;
+         display:flex;justify-content:space-between;align-items:center;gap:10px}
+  header .t{display:flex;align-items:center;gap:10px;min-width:0}
+  header img{height:34px;background:#fff;border-radius:6px;padding:2px}
+  header h1{margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header small{display:block;font-size:11px;opacity:.8;font-weight:normal}
+  .hbtn{background:#fff;color:var(--brand);border:0;padding:7px 11px;border-radius:7px;font-size:13px;cursor:pointer}
+  .hbtn.ghost{background:transparent;color:#fff;border:1px solid #fff8}
+  main{max-width:1100px;margin:0 auto;padding:12px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+  .stat{background:var(--card);border-radius:10px;padding:10px 12px;border-left:4px solid var(--brand);cursor:pointer}
+  .stat b{display:block;font-size:22px}
+  .stat span{color:var(--muted);font-size:12px}
+  .stat.red{border-color:var(--late-b)} .stat.amber{border-color:var(--amber)} .stat.blue{border-color:var(--blue)}
+  @keyframes blinkb{0%,100%{box-shadow:0 0 0 0 #d32f2f55;background:var(--card)}50%{box-shadow:0 0 0 6px #d32f2f22;background:#fdecec}}
+  @keyframes dotb{0%,100%{opacity:1}50%{opacity:.15}}
+  .stat.blink{animation:blinkb 1.1s ease-in-out infinite}
+  .stat .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#d32f2f;margin-left:6px;vertical-align:middle;animation:dotb 1.1s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.stat.blink,.stat .dot{animation:none}}
+  .bn{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#d32f2f;color:#fff;font:bold 11px/18px sans-serif;text-align:center;box-sizing:border-box}
+  #bellBtn.ring{animation:dotb 1.1s ease-in-out infinite}
+  #kpis{display:none}
+  #dsec,#dstats,#bsec,#bstats{display:none!important}
+  .stat.on{outline:2px solid var(--brand)}
+  details.filters{background:var(--card);border-radius:10px;border:1px solid var(--line);margin-bottom:10px}
+  details.filters summary{cursor:pointer;padding:10px 12px;font-weight:700;color:var(--brand);font-size:15px}
+  .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 18px;padding:4px 12px 12px}
+  .fgrid label{display:block;color:var(--brand);font-weight:600;font-size:13px;margin-bottom:3px}
+  .fgrid input,.fgrid select{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:14px;color:var(--brand)}
+  .fbtns{display:flex;gap:8px;padding:0 12px 12px}
+  .fgrid input.pk{cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='%238B1E2B'%3E%3Cpath d='M10 2a8 8 0 105.3 14l5.4 5.4 1.4-1.4-5.4-5.4A8 8 0 0010 2zm0 2a6 6 0 110 12 6 6 0 010-12z'/%3E%3C/svg%3E") no-repeat right 10px center}
+  #picker{position:fixed;inset:0;background:#0007;display:none;z-index:30;align-items:center;justify-content:center}
+  #picker.open{display:flex}
+  .pkbox{background:#fff;width:min(560px,96vw);max-height:88vh;display:flex;flex-direction:column;border-radius:6px;overflow:hidden}
+  .pkhead{background:var(--brand);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:700}
+  .pkhead button{background:none;border:0;color:#fff;font-size:24px;cursor:pointer;line-height:1}
+  .pkbar{background:#f6eeee;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pkbar input{flex:1 1 160px;padding:8px;font-size:15px;border:2px solid var(--brand);border-radius:5px;background:#fff;outline:none}
+  .pkbar button{padding:8px 14px;border:0;border-radius:4px;color:#fff;font-weight:700;cursor:pointer}
+  .pkbar .pr{background:var(--brand)}.pkbar .no{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .pklist{overflow:auto}
+  .pkrow{display:flex;justify-content:space-between;padding:11px 14px;border-bottom:1px solid #e6e6e6;cursor:pointer}
+  .pkrow span:first-child{color:var(--brand)}
+  .pkrow:hover{background:#fbeeee}
+  .pkrow b{color:#555;font-weight:400}
+  #q{padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;color:var(--text)!important}
+  .sec{font-weight:700;color:var(--brand);font-size:13px;letter-spacing:.4px;text-transform:uppercase;margin:6px 2px 6px}
+  .meta{color:var(--muted);font-size:12px;margin:4px 2px 10px}
+  .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+  .gc{background:var(--card);border-radius:10px;padding:11px 12px;border:1px solid var(--line);cursor:pointer}
+  .gc.late{background:var(--late);border-color:#f3b6b6}
+  .gc.hold{box-shadow:inset 4px 0 0 var(--amber)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .gcno{font-weight:700;font-size:15px;color:var(--brand)}
+  .days{font-weight:700;padding:2px 8px;border-radius:20px;background:#eee;font-size:12px;white-space:nowrap}
+  .late .days{background:var(--late-b);color:#fff}
+  .party{margin:4px 0 2px;font-weight:600}
+  .sub{color:var(--muted);font-size:13px}
+  .tag{display:inline-block;padding:1px 7px;border-radius:5px;background:#f1e6e7;color:var(--brand);font-size:12px;margin-right:4px}
+  .holdtxt{background:var(--hold);padding:4px 7px;border-radius:6px;margin-top:6px;font-size:12.5px}
+  .ewb{margin-top:6px;font-size:12.5px;line-height:1.5}
+  .ewb .tag{margin-top:3px}
+  .intu{background:#fff;border:1px solid #efd6d6;border-radius:8px;padding:6px 8px;margin-top:6px;font-size:12.5px}
+  .mini{display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;margin-top:7px;font-size:12.5px}
+  .mini i{display:block;font-style:normal;color:var(--muted);font-size:11px}
+  .note{margin-top:6px;font-size:12.5px;color:#333;border-top:1px dashed var(--line);padding-top:6px}
+  .note i{color:var(--muted);font-style:normal;font-size:11.5px}
+  .acts{display:flex;gap:6px;margin-top:8px}
+  .acts a,.acts button{flex:1;text-align:center;text-decoration:none;padding:7px 4px;border-radius:7px;border:1px solid var(--line);
+       background:#fff;color:var(--text);font-size:13px;cursor:pointer}
+  .acts .call{background:#16a34a;color:#fff;border-color:#16a34a}
+  .acts .wheelbtn{background:#7c75dd;color:#fff;border-color:#7c75dd;font-weight:600}
+  #wheel{position:fixed;inset:0;z-index:300;background:rgba(30,25,45,.45);display:flex;align-items:center;justify-content:center}
+  #wheel svg{width:min(92vw,420px);height:auto;filter:drop-shadow(0 10px 30px rgba(0,0,0,.35))}
+  #wheel .seg path{fill:#f2f0ec;stroke:#fff;stroke-width:3;cursor:pointer;transition:fill .12s}
+  #wheel .seg:hover path,#wheel .seg.hot path{fill:#7c75dd}
+  #wheel .seg text{pointer-events:none;font:700 15px sans-serif;fill:#222;text-anchor:middle}
+  #wheel .seg:hover text,#wheel .seg.hot text{fill:#fff}
+  #wheel .seg .em{font-size:18px}
+  .more{display:block;margin:14px auto;padding:10px 20px;border-radius:8px;border:1px solid var(--brand);background:#fff;color:var(--brand)}
+  .empty{text-align:center;color:var(--muted);padding:40px}
+  /* detail sheet */
+  #sheet{position:fixed;inset:0;background:#0006;display:none;z-index:10;align-items:flex-end;justify-content:center}
+  #sheet.open{display:flex}
+  .panel{background:#fff;width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+  @media(min-width:700px){#sheet{align-items:center}.panel{border-radius:14px}}
+  .panel h2{margin:0;color:var(--brand);font-size:18px}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;margin:12px 0;font-size:13.5px}
+  .kv div:nth-child(odd){color:var(--muted)}
+  textarea{width:100%;min-height:70px;padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit}
+  .btn{padding:9px 14px;border-radius:8px;border:0;background:var(--brand);color:#fff;font-size:14px;cursor:pointer}
+  .btn.sec{background:#fff;color:var(--brand);border:1px solid var(--brand)}
+  .quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .quick button{border:1px solid var(--line);background:#faf7f7;border-radius:16px;padding:4px 10px;font-size:12.5px;cursor:pointer}
+  body.no-bill .m-bill,body.no-trk .m-trk,body.no-ewb .m-ewb{display:none!important}
+  .dz{border:2px dashed #c9a3a9;border-radius:10px;padding:14px;text-align:center;color:var(--brand);font-size:13.5px;margin-top:10px}
+  .dz.on{background:#f8e9eb}
+  .qrow{border:1px solid #e3d3d5;border-radius:10px;padding:9px 11px;margin-top:8px;cursor:pointer;background:#fff;font-size:13.5px}
+  .qrow.qsel{border:2px solid var(--brand);background:#fbf4f5}
+  .qrow b{color:var(--brand)}
+  .hist{margin-top:12px}
+  .hist div{border-left:3px solid var(--brand);padding:4px 8px;margin-bottom:6px;background:#faf7f7;border-radius:0 6px 6px 0}
+  .hist i{display:block;color:var(--muted);font-style:normal;font-size:11.5px}
+  #cmp{position:fixed;inset:0;z-index:350;background:rgba(30,25,45,.5);display:flex;align-items:center;justify-content:center;padding:12px}
+  #cmp .cbox{background:#fff;border-radius:12px;padding:0;width:min(94vw,600px);box-shadow:0 10px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:hidden}
+  #cmp .ch{padding:14px 16px;border-bottom:1px solid #eee4e4;flex:none}
+  #cmp .cb{padding:12px 16px;overflow-y:auto;flex:1 1 auto;min-height:0}
+  #cmp .cf{padding:12px 16px;border-top:1px solid #eee4e4;flex:none;background:#fff;display:flex;justify-content:flex-end;gap:10px}
+  #cmp textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;padding:10px;font:14px/1.4 system-ui,sans-serif;resize:vertical}
+  #toast{z-index:400;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;
+         border-radius:8px;display:none}
+
+  /* ===== Visual refresh (look and feel only; no behaviour change) ===== */
+  :root{--shadow:0 1px 2px rgba(60,20,26,.06),0 4px 14px rgba(60,20,26,.07);--shadow-h:0 2px 4px rgba(60,20,26,.08),0 10px 26px rgba(60,20,26,.14);--r:14px}
+  body{font-family:Poppins,system-ui,"Noto Sans Telugu","Segoe UI",sans-serif;background:var(--bg);-webkit-font-smoothing:antialiased;letter-spacing:.005em}
+  header{box-shadow:0 2px 14px rgba(60,20,26,.35);padding:10px 18px}
+  header h1{font-weight:600;font-size:15.5px;letter-spacing:.2px}
+  header img{height:38px;border-radius:9px;padding:3px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+  .hbtn{border-radius:999px;padding:7px 14px;font-weight:500;transition:transform .12s,box-shadow .12s,background .12s;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .hbtn:hover{transform:translateY(-1px);box-shadow:0 4px 10px rgba(0,0,0,.25)}
+  .hbtn.ghost{background:rgba(255,255,255,.08);backdrop-filter:blur(4px);box-shadow:none}
+  .hbtn.ghost:hover{background:rgba(255,255,255,.2)}
+  main{padding:18px 16px}
+  div.sec{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600;letter-spacing:.8px;margin:22px 2px 10px}
+  div.sec::before{content:"";width:4px;height:16px;border-radius:3px;background:var(--brand)}
+  .stats{gap:12px;margin-bottom:14px}
+  .stat{border-radius:var(--r);padding:13px 15px;box-shadow:var(--shadow);border-left-width:5px;transition:transform .14s,box-shadow .14s;position:relative}
+  .stat:hover{transform:translateY(-3px);box-shadow:var(--shadow-h)}
+  .stat b{font-size:25px;font-weight:700;line-height:1.15;letter-spacing:-.3px}
+  .stat span{display:block;margin-top:3px;font-size:12px;line-height:1.35;font-weight:500}
+  .stat.on{outline:0;box-shadow:0 0 0 2.5px var(--brand),var(--shadow-h)}
+  details.filters{border-radius:var(--r);box-shadow:var(--shadow);border:0}
+  details.filters summary{padding:13px 16px;font-weight:600}
+  .fgrid input,.fgrid select,#q,textarea{border-radius:10px;transition:border-color .15s,box-shadow .15s}
+  .fgrid input:focus,.fgrid select:focus,#q:focus,textarea:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px rgba(139,30,43,.16)}
+  #q{padding:12px 14px;box-shadow:var(--shadow);border:0}
+  .list{gap:14px}
+  .gc{border-radius:var(--r);padding:14px 15px;border:0;box-shadow:var(--shadow);transition:transform .14s,box-shadow .14s}
+  .gc:hover{transform:translateY(-3px);box-shadow:var(--shadow-h)}
+  .gc.late{box-shadow:inset 4px 0 0 var(--late-b),var(--shadow)}
+  .gcno{font-size:16px;font-weight:700;letter-spacing:.2px}
+  .days{padding:3px 11px;font-weight:600}
+  .party{font-weight:600;margin:6px 0 3px}
+  .tag{border-radius:999px;padding:2px 10px;font-weight:500}
+  .intu{border-radius:10px}
+  .note{border-top-style:solid;border-top-color:#eee4e4}
+  .acts{gap:8px;margin-top:11px}
+  .acts a,.acts button{border-radius:10px;padding:8px 6px;font-weight:500;transition:transform .12s,box-shadow .12s,background .12s}
+  .acts a:hover,.acts button:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.14)}
+  .btn{border-radius:10px;padding:10px 16px;font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,.18);transition:transform .12s,box-shadow .12s}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.22)}
+  .btn.sec{box-shadow:none}
+  .more{border-radius:999px;font-weight:600;box-shadow:var(--shadow)}
+  #sheet,#picker,#cmp,#wheel{backdrop-filter:blur(3px)}
+  .panel{border-radius:20px 20px 0 0;box-shadow:0 -6px 30px rgba(0,0,0,.25);padding:20px}
+  @media(min-width:700px){.panel{border-radius:18px}}
+  .pkbox,#cmp .cbox{border-radius:18px;box-shadow:0 14px 44px rgba(0,0,0,.3)}
+  .qrow,.dz{border-radius:12px}
+  .quick button{transition:background .12s,border-color .12s}
+  .quick button:hover{border-color:var(--brand)}
+  #toast{border-radius:999px;padding:10px 20px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-weight:500}
+  ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#cdbfc1;border-radius:8px;border:2px solid var(--bg)}
+  :focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  @media(max-width:600px){main{padding:12px 10px}.stats{gap:9px}.stat b{font-size:22px}}
+  @media (prefers-reduced-motion:reduce){.stat,.gc,.btn,.hbtn,.acts a,.acts button{transition:none}.stat:hover,.gc:hover{transform:none}}
+
+  /* ===== Mobile app layer (phones): swipe slides, compact header, bottom bar. Colours unchanged ===== */
+  .topsearch{position:relative;margin:2px 0 12px}
+  .topsearch .ti{position:absolute;left:16px;top:50%;transform:translateY(-50%);pointer-events:none;z-index:1}
+  .topsearch input#q{display:block;width:100%;box-sizing:border-box;padding:14px 16px 14px 48px!important;text-indent:0!important;border:1.5px solid var(--line);border-radius:14px;background:#fff;font:500 15px Poppins,system-ui,sans-serif;box-shadow:var(--shadow);margin:0}
+  .topsearch input#q:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(139,30,43,.12)}
+  /* while a search text is typed, the dashboard cards are hidden so the matching GCs show right under the search box */
+  body.searching main > :not(.topsearch):not(.meta):not(.list):not(.more):not(#newdocs):not(#mine){display:none!important}
+  .mbar{display:none}
+  @media(max-width:700px){
+    body{padding-bottom:74px;font-size:14.5px}
+    header{flex-wrap:wrap;gap:8px;padding:10px 12px 8px}
+    header h1{font-size:14px;white-space:normal;line-height:1.25}
+    header img{height:34px}
+    header > div:last-child{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    header > div:last-child::-webkit-scrollbar{display:none}
+    .hbtn{white-space:nowrap;flex:0 0 auto;padding:8px 13px}
+    main{padding:12px 0}
+    main > *{margin-left:12px;margin-right:12px}
+    main > .stats{margin-left:0;margin-right:0}
+    /* every card group becomes a swipeable slide strip */
+    .stats{display:flex;overflow-x:auto;gap:11px;padding:4px 12px 14px;scroll-snap-type:x mandatory;scroll-padding:0 12px;
+           -webkit-overflow-scrolling:touch;scrollbar-width:none}
+    .stats::-webkit-scrollbar{display:none}
+    .stat{flex:0 0 40%;min-width:128px;max-width:190px;scroll-snap-align:start;padding:11px 13px}
+    .stat b{font-size:26px}
+    .stat span{font-size:11.5px}
+    #refcards{display:grid;grid-template-columns:1fr 1fr;overflow:visible;gap:10px;padding:2px 12px 6px;scroll-snap-type:none}
+    #refcards .stat{flex:none;max-width:none;min-width:0;padding:9px 12px}
+    #refcards .stat b{font-size:15px!important;line-height:1.25}
+    #refcards .stat span{font-size:11px;margin-top:2px}
+    #refcards .btn,#refcards button{min-height:32px;padding:6px 12px;font-size:12.5px;margin-top:6px}
+    div.sec{align-items:flex-start;line-height:1.3;gap:8px}div.sec::before{margin-top:1px;flex:0 0 4px}
+    div.sec::after{content:"swipe >";margin-left:auto;padding-left:8px;white-space:nowrap;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted);flex:0 0 auto}
+    div.sec.tg{cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+    div.sec.cl + .stats{display:none}
+    div.sec.cl::after{content:"show"}
+    .list{grid-template-columns:1fr;gap:12px}
+    .gc{padding:15px}
+    .acts a,.acts button{min-height:44px;font-size:14px}
+    .btn,.hbtn{min-height:40px}
+    #q{font-size:16px}
+    .fgrid input,.fgrid select{font-size:16px;padding:11px}
+    .panel{padding:18px 16px 24px;max-height:94vh}
+    .panel::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:#d8cfd0;margin:-6px auto 12px}
+    /* bottom navigation */
+    .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:9;background:#fff;box-shadow:0 -4px 18px rgba(60,20,26,.16);
+          padding:6px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around}
+    .mbar button{flex:1;border:0;background:none;color:var(--muted);font:500 11px Poppins,system-ui,sans-serif;display:flex;flex-direction:column;
+          align-items:center;gap:2px;padding:6px 0;border-radius:12px;cursor:pointer}
+    .mbar button span{font-size:20px;line-height:1}
+    .mbar button:active{background:#f3e3e5;color:var(--brand)}
+    .mbar button.mm{color:var(--brand);font-weight:600}
+    #toast{bottom:86px}
+  }
+
+  /* ===== Phone hero slides (colours = theme maroon + white overlays only) ===== */
+  .hero{display:none}
+  @media(max-width:700px){
+    .hero{display:block;margin:0!important}
+    .hv{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:4px 12px 6px;scroll-padding:0 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .hv::-webkit-scrollbar{display:none}
+    .hs{flex:0 0 88%;scroll-snap-align:center;background:var(--brand);color:#fff;border-radius:22px;padding:16px 15px 15px;position:relative;overflow:hidden;box-shadow:var(--shadow-h);min-height:166px}
+    .hs::before{content:"";position:absolute;right:-46px;top:-46px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
+    .hs svg{position:absolute;right:8px;bottom:6px;width:118px;opacity:.13;pointer-events:none}
+    .ht{position:relative;z-index:1;font-weight:600;font-size:15.5px;line-height:1.25}
+    .ht small{display:block;font-weight:400;opacity:.8;font-size:11.5px;margin-top:2px}
+    .hk{position:relative;z-index:1;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+    .hk button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.24);color:#fff;border-radius:15px;padding:10px 6px 9px;font-family:inherit;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+    .hk button:active{background:rgba(255,255,255,.28)}
+    .hk b{display:block;font-size:25px;font-weight:700;line-height:1.1}
+    .hk span{display:block;font-size:10.5px;line-height:1.25;margin-top:3px;opacity:.92}
+    .hk button.z{opacity:.6}
+    .hd{display:flex;justify-content:center;gap:6px;padding:2px 0 10px}
+    .hd i{width:7px;height:7px;border-radius:4px;background:#cdbfc1;transition:width .2s,background .2s}
+    .hd i.on{width:20px;background:var(--brand)}
+  }
+  .cx{display:inline-flex;align-items:center;gap:6px;background:#f3e3e5;color:var(--brand);border-radius:999px;padding:3px 6px 3px 11px;font-size:12.5px;margin:3px 4px 0 0}
+  .cx b{cursor:pointer;font-weight:700;padding:0 4px}
+  #toast{z-index:600!important;max-width:92vw;text-align:center}
+</style></head>
+<body>
+<header>
+  <div class="t">
+    <img src="/assets/logo.png" alt="" onerror="this.remove()">
+    <h1>P.B.L.TRANSPORT – GC Follow-up<small id="who"></small></h1>
+  </div>
+  <div style="display:flex;gap:6px">
+    <button class="hbtn ghost" id="bellBtn" onclick="openBell()" title="Notifications" style="position:relative">&#128276;<span id="bellN" class="bn" style="display:none"></span></button>
+    <a class="hbtn ghost" id="teamBtn" href="/team" style="display:none;text-decoration:none">👥 Team</a>
+    <button class="hbtn ghost" id="mrBtn" onclick="openMailReport(1)" style="display:none" title="Auto mails and Teams messages sent">&#128232; Alerts sent</button>
+    <button class="hbtn ghost" id="actBtn" onclick="openActivity(1)" style="display:none" title="Who called / messaged whom">📊 Activity</button>
+    <button class="hbtn ghost" id="doneBtn" onclick="toggleDone()" style="display:none"></button>
+    <button class="hbtn ghost" id="scopeBtn" onclick="toggleScope()" style="display:none"></button>
+    <button class="hbtn ghost" onclick="openAttach()" title="Attach documents received on WhatsApp">📎 Attach</button>
+    <button class="hbtn ghost" id="chkBtn" onclick="openAsk()" title="Type GC numbers or vehicle numbers with a question (status, e-way expiry, location, driver, billing...)">💬 Ask</button>
+    <button class="hbtn ghost" onclick="downloadCsv()" title="Download the GCs currently shown (Excel / CSV)">⬇ Download</button>
+    <button class="hbtn ghost" onclick="openGuide()" title="What each card number means">ⓘ Guide</button>
+    <button class="hbtn ghost" id="syncBtn" onclick="syncNow()" title="Fetch the latest data from ERP and IntuTrack now">⟳ Refresh Now</button>
+    <button class="hbtn" onclick="logout()">Logout</button>
+  </div>
+</header>
+<nav class="mbar" aria-label="Quick actions">
+  <button onclick="window.scrollTo({top:0,behavior:'smooth'})"><span>&#127968;</span>Home</button>
+  <button onclick="mobSearch()"><span>&#128269;</span>Search</button>
+  <button class="mm" onclick="openAsk()"><span>&#128172;</span>Ask</button>
+  <button onclick="openAttach()"><span>&#128206;</span>Attach</button>
+  <button onclick="syncNow()"><span>&#10227;</span>Refresh</button>
+</nav>
+
+<main>
+  <div class="topsearch"><svg class="ti" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8B1E2B" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" autocomplete="off" placeholder="Search GC / vehicle / party / driver / WO" oninput="page=1;srchMode();show()"></div>
+  <div class="stats" id="kpis"></div>
+  <div class="hero" id="hero"><div class="hv" id="hv"></div><div class="hd" id="hd"></div></div>
+  <div class="stats" id="refcards"></div>
+  <div class="sec">Status As Per Plumbee</div>
+  <div class="stats" id="stats"></div>
+  <div class="sec" id="dsec">Delayed-Days-As-Per-Plumbee</div>
+  <div class="stats" id="dstats"></div>
+  <div class="sec m-bill">Bill Pending – PBL Own Loads vs Other Customers</div>
+  <div class="stats m-bill" id="lstats"></div>
+  <div class="sec">Documents From Drivers</div>
+  <div class="stats" id="docstats"></div>
+  <div class="sec m-bill" id="bsec">Billing Status (SJV)</div>
+  <div class="stats m-bill" id="bstats"></div>
+  <div class="sec m-ewb">E-Way Bill Expiry (In-Transit trips)</div>
+  <div class="stats m-ewb" id="estats"></div>
+  <div class="sec m-ewb">E-Way Bill Review (ERP vs IntuTrack)</div>
+  <div class="stats m-ewb" id="cstats"></div>
+  <div class="sec m-ewb">E-Way Bills Not Assigned to PBL (shown in Plum / IntuTrack, not unloaded)</div>
+  <div class="stats m-ewb" id="nstats"></div>
+  <div class="sec m-ewb">E-Way Bill Portal (Webtel / NIC)</div>
+  <div class="stats m-ewb" id="pstats"></div>
+  <div class="sec m-trk">Status-As-Per-IntuTrack (with SIM Online / Offline)</div>
+  <div class="stats m-trk" id="istats"></div>
+  <div class="sec m-trk">Reached in IntuTrack, Trip Not Ended - Detail <a href="#" onclick="downloadReached();return false" style="font-size:12px;margin-left:10px">⬇ Download report</a></div>
+  <div class="stats m-trk" id="rnstats"></div>
+  <div class="sec m-trk" style="display:none"></div>
+  <div class="stats m-trk" id="sstats" style="display:none"></div>
+  <div class="sec" id="inactsec" style="display:none">Inactive Employees - GCs Not Yet Bill Completed</div>
+  <div id="inactbox" style="display:none;margin-bottom:14px"></div>
+  <details class="filters" id="filters">
+    <summary>Filters</summary>
+    <div class="fgrid">
+      <div><label>From Date :</label><input type="date" id="fd" onchange="page=1;show()"></div>
+      <div><label>To Date :</label><input type="date" id="td" onchange="page=1;show()"></div>
+      <div><label>Customer Name :</label><input id="fc" class="pk" readonly placeholder="All" onclick="openPicker('fc')"></div>
+      <div><label>Traffic In-Charge :</label><input id="fo" class="pk" readonly placeholder="All" onclick="openPicker('fo')"></div>
+      <div><label>Sales Person :</label><input id="fsp" class="pk" readonly placeholder="All" onclick="openPicker('fsp')"></div>
+      <div><label>Backend Executive :</label><input id="fe" class="pk" readonly placeholder="All" onclick="openPicker('fe')"></div>
+      <div><label>Broker Name :</label><input id="fb" class="pk" readonly placeholder="All" onclick="openPicker('fb')"></div>
+      <div><label>Vehicle Owner :</label><input id="fv" class="pk" readonly placeholder="All" onclick="openPicker('fv')"></div>
+      <div class="m-trk"><label>IntuTrack :</label><select id="fi" onchange="page=1;show()"><option value="">All</option><option value="yes">Tracking link available</option><option value="no">Not added in IntuTrack</option></select></div>
+      <div><label>Status As Per Plumbee :</label><select id="fs" onchange="page=1;show()"><option value="">All</option></select></div>
+      <div><label>Sort :</label><select id="sort" onchange="page=1;show()">
+        <option value="delay">Delay days (high first)</option><option value="ewb">E-way bill expiry (soonest)</option><option value="days">Oldest GC first</option><option value="new">Newest GC first</option><option value="party">Customer name</option></select></div>
+    </div>
+    <div class="fbtns"><button class="btn sec" onclick="clearFilters()">Clear filters</button></div>
+    
+  </details>
+  <div class="meta" id="newdocs" onclick="setDoc('new')" style="display:none;cursor:pointer;font-weight:700;color:#1a7f37"></div>
+  <div class="meta" id="mine" style="display:none;font-weight:600;color:var(--brand)"></div>
+  <div class="meta" id="meta"></div>
+  <div class="list" id="list"></div>
+  <button class="more" id="more" onclick="page++;show()" style="display:none">Show more</button>
+</main>
+
+<div id="sheet" onclick="if(event.target===this)closeSheet()"><div class="panel" id="panel"></div></div>
+<div id="picker" onclick="if(event.target===this)closePicker()"><div class="pkbox">
+  <div class="pkhead"><span id="pktitle"></span><button onclick="closePicker()">&times;</button></div>
+  <div class="pkbar"><span>Search</span><input id="pksearch" oninput="renderPick()" onkeydown="if(event.key==='Enter')pkProceed()">
+    <button class="pr" onclick="pkProceed()">Proceed</button><button class="no" onclick="closePicker()">None</button></div>
+  <div class="pklist" id="pklist"></div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+const PAGE=60;
+let all=[], page=1, quick='', cur=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tel=p=>String(p||'').replace(/[^\d+]/g,'');
+const NOTES={
+ 'Total No of Trips':'All GCs of the year loaded from Plum. Same number as the "All" card below.',
+ 'Trips In-Transit':'GCs whose Plum status is In-Transit (vehicle is on the road, not yet at the unloading point).',
+ 'Not Added in IntuTrack':'In-Transit GCs that have no IntuTrack tracking link, so the vehicle is not being tracked.',
+ 'Billing Value':'Sum of the bill value of the GCs in the current list.',
+ 'Data Last Refreshed':'Time of the last data pull from Plum, IntuTrack and Webtel.',
+ 'Next Refresh':'The app refreshes automatically every 30 minutes. Use Refresh Now to pull earlier.',
+ 'All':'Every GC of the year in Plum (all statuses).',
+ 'Bill Pending':'Plum status Bill Pending: trip is complete but the invoice is not raised yet.',
+ 'Bill Not Posted':'Invoice is raised but the SJV (accounting voucher) is not posted yet. PBL own loads are left out (they have no SJV).',
+ 'Bill Completed':'Invoice raised and SJV posted. Nothing more to do.',
+ 'In-Transit':'GCs whose Plum status is In-Transit.',
+ 'LR yet to be Booked':'Plum status LR yet to be Booked: the LR is not booked for this GC yet.',
+ 'Physical Ack Pending':'Waiting for the physical (paper) acknowledgement copy from the customer.',
+ 'Waiting for Ack Soft Copy':'Waiting for the soft (scanned) acknowledgement copy.',
+ 'Waiting for Unloading':'Vehicle has reached the destination in Plum and unloading is not done yet.',
+ 'Waiting for Gate-Entry':'Plum status Waiting for Gate-Entry.',
+ 'Ack Not Received':'Plum status Ack Not Received.',
+ 'Inform to Naidu':'Plum status Inform to Naidu.',
+ 'Ontime':'Pending GCs with no delay.',
+ '00 To 07 Days':'Pending GCs delayed 1 to 7 days. Delay = days since the date of the current Plum stage (GC date, unload placement, unloaded or ack date) less the allowed time.',
+ '08 To 15 Days':'Pending GCs delayed 8 to 15 days.',
+ '16 To 30 Days':'Pending GCs delayed 16 to 30 days.',
+ 'Morethan 1 Month':'Pending GCs delayed more than 30 days.',
+ 'PBL Own Loads':'Bill Pending GCs where the customer is PBL itself (own loads). Own loads have no SJV.',
+ 'Other Customers':'Bill Pending GCs of outside customers.',
+ 'Docs Requested - Pending':'A document link was sent to the driver and nothing has been uploaded yet.',
+ 'Pending More Than 3 Hours':'Document was requested more than 3 hours ago and still nothing is received.',
+ 'Docs Received':'The driver uploaded documents after the request.',
+ 'New Docs (Not Opened Yet)':'Received documents that staff have not opened yet.',
+ 'Not Billable Yet':'Billing has not started: the GC has not reached the Bill Pending stage yet, or Plum has no billing status for it yet (new GCs).',
+ 'Expired':'In-Transit GCs whose earliest e-way bill validity is already over (trips ended in IntuTrack are left out).',
+ 'Expires Today':'In-Transit GCs whose earliest e-way bill expires today.',
+ 'Expires Tomorrow':'In-Transit GCs whose earliest e-way bill expires tomorrow.',
+ 'Within 3 Days':'In-Transit GCs whose earliest e-way bill expires in 2 to 3 days.',
+ 'Valid':'In-Transit GCs whose earliest e-way bill is valid for more than 3 days.',
+ 'ERP Date Differs':'The e-way bill was extended (IntuTrack shows a later date) but ERP still holds the old date.',
+ 'Multiple E-Way Bills':'The GC has more than one e-way bill.',
+ 'Number Mismatch':'IntuTrack shows an e-way bill number that is not recorded in ERP for this GC.',
+ 'Trip Ended in IntuTrack, ERP Open':'Plum still shows In-Transit but the IntuTrack trip has ended. Plum needs updating.',
+ 'E-Way Bills Not Assigned to PBL':'The GC is not unloaded, its IntuTrack trip has not ended, and its E-way bill number (from Plum or IntuTrack) is not found in the Webtel/NIC portal data.',
+ 'Total E-Way Bills Created':'All e-way bills fetched from Webtel/NIC (our own and those where we are the transporter) plus bills added manually.',
+ 'Active':'E-way bills that are still valid and not expired.',
+ 'Expiring Today':'Active e-way bills (vehicle not yet unloaded, trip not ended) that expire today.',
+ 'Expiring Tomorrow':'Active e-way bills (vehicle not yet unloaded, trip not ended) that expire tomorrow.',
+ 'E-Way Bills Not in Plum (Active)':'Active e-way bills whose number is not linked to any GC in Plum.',
+ 'In Transit':'Trips running in IntuTrack that have not reached the destination.',
+ 'GC Created, IntuTrack Link Not Attached':'Open GCs (not Bill Completed) that have no IntuTrack tracking link attached.',
+ 'Reached but Not Ended':'IntuTrack shows the vehicle reached the destination but the trip is still running.',
+ 'Trip Ended':'The IntuTrack trip has been ended.',
+ 'Offline':'Running trips whose SIM / GPS has not reported for 2 hours or more (or IntuTrack marks it offline).',
+ 'Online':'Running trips whose SIM / GPS reported within the last 2 hours.',
+ 'Reached Destination, Gate Entry Not Recorded in Plum':'IntuTrack says reached, but Plum has no gate-entry or unloading placement record.',
+ 'Gate Reached, Unloading Not Done':'Vehicle reached the gate (Plum), unloading is not done yet, and the IntuTrack trip is still running.',
+ 'Unloaded in Plum, Trip Not Ended in IntuTrack':'Unloaded or acknowledged in Plum, but the IntuTrack trip is still running. Someone needs to end the trip.'
+};
+const GUIDE=[
+ ['Top cards',['Total No of Trips','Trips In-Transit','Not Added in IntuTrack','Billing Value','Data Last Refreshed','Next Refresh']],
+ ['Status as per Plumbee',['All','Bill Pending','Bill Not Posted','Bill Completed','In-Transit','LR yet to be Booked','Physical Ack Pending','Waiting for Ack Soft Copy','Waiting for Unloading','Waiting for Gate-Entry','Ack Not Received','Inform to Naidu','Not Billable Yet']],
+ ['Bill pending: PBL own loads vs other customers',['PBL Own Loads','Other Customers']],
+ ['Documents from drivers',['Docs Requested - Pending','Pending More Than 3 Hours','Docs Received','New Docs (Not Opened Yet)']],
+ ['E-way bill expiry (In-Transit trips)',['Expired','Expires Today','Expires Tomorrow','Within 3 Days','Valid']],
+ ['E-way bill review (ERP vs IntuTrack)',['ERP Date Differs','Multiple E-Way Bills','Number Mismatch','Trip Ended in IntuTrack, ERP Open']],
+ ['E-way bills not assigned to PBL (Plum / IntuTrack)',['E-Way Bills Not Assigned to PBL','Expired','Expires Today','Expires Tomorrow','Next 2 Days (day 2-3)']],
+ ['E-way bill portal (Webtel / NIC)',['Total E-Way Bills Created','Active','Expiring Today','Expiring Tomorrow','Expired','E-Way Bills Not in Plum (Active)']],
+ ['Status as per IntuTrack',['In Transit','GC Created, IntuTrack Link Not Attached','Reached but Not Ended','Trip Ended','Offline','Online']],
+ ['Reached in IntuTrack, trip not ended',['Reached Destination, Gate Entry Not Recorded in Plum','Gate Reached, Unloading Not Done','Unloaded in Plum, Trip Not Ended in IntuTrack']]
+];
+function openGuide(){
+  cur=null;
+  const rows=GUIDE.map(([sec,ks])=>`<div style="margin:14px 0 4px;font-weight:700;color:var(--brand);text-transform:uppercase;font-size:12px">${esc(sec)}</div>`+
+    ks.map(k=>{
+      let t=NOTES[k]||'';
+      if(sec.startsWith('Billing status')){ if(k==='Bill Pending')t=NOTES['Bill Pending']; }
+      if(sec.startsWith('E-way bill portal')&&k==='Expired') t='E-way bills (not unloaded, trip not ended) whose validity is already over.';
+      return `<div style="padding:6px 0;border-bottom:1px solid #eee"><b>${esc(k)}</b><div class="sub" style="font-size:13px;margin-top:2px">${esc(t)}</div></div>`;
+    }).join('')).join('');
+  $('panel').innerHTML=`<div class="row"><h2>ⓘ How each card is counted</h2><button class="btn sec" onclick="closeSheet()">✕</button></div>
+   <div class="sub" style="margin:4px 0 8px">Click any card on the dashboard to see its GC list. This guide explains what each number means.</div>`+rows;
+  $('sheet').classList.add('open');
+}
+document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('.stat[onclick]'); if(!c||e.target.closest('button'))return; setTimeout(()=>{const l=$('list'); if(l) l.scrollIntoView({behavior:'smooth',block:'start'})},200)});
+
+function bellItems(){
+  const G=(typeof all!=='undefined'&&Array.isArray(all))?all:[], L=[];
+  const add=(n,txt,act,sev)=>{ if(n>0) L.push({n,txt,act,sev}); };
+  const clear=()=>{ nstat='';dstat='';ewstat='';ewchk='';rnstat='';istat='';sstat='';bstat='';ltstat='';bucket='';quick='';$('fs').value=''; };
+  add(G.filter(g=>g.docs_new_n>0).length,'GC(s) with new documents from drivers, not opened yet',()=>{clear();dstat='new'},'red');
+  if(can('ewb')){
+    add(G.filter(g=>g.ewb_bucket===EWB[1]).length,'In-Transit GC(s) with an E-way bill expiring today',()=>{clear();ewstat=EWB[1]},'red');
+  }
+  if(can('trk')){
+    add(G.filter(g=>g.trip_ended_erp_open).length,'GC(s) where the IntuTrack trip has ended but Plum is still In-Transit',()=>{clear();ewchk='ended'},'red');
+    add(G.filter(g=>g.rn_cat===RNC[2]).length,'GC(s) unloaded in Plum but the IntuTrack trip is not ended',()=>{clear();rnstat=RNC[2]},'amber');
+  }
+  return L;
+}
+function updateBell(){
+  const b=$('bellN'); if(!b) return;
+  const L=bellItems(), n=L.reduce((a,x)=>a+x.n,0);
+  b.style.display=n?'block':'none'; b.textContent=n>99?'99+':n;
+  $('bellBtn').classList.toggle('ring',L.some(x=>x.sev==='red'));
+  window.BELL=L;
+}
+function openBell(){
+  cur=null; updateBell(); const L=window.BELL||[];
+  $('panel').innerHTML=`<div class="row"><h2>&#128276; Notifications</h2><button class="btn sec" onclick="closeSheet()">&#10005;</button></div>
+   <div class="sub" style="margin:4px 0 8px">Things that need attention right now. Tap one to see its GC list.</div>`+
+   (L.length?L.map((x,i)=>`<div class="qrow" style="cursor:pointer;border-left:4px solid ${x.sev==='red'?'#d32f2f':'#e69a00'}" onclick="bellGo(${i})"><b style="font-size:20px">${x.n}</b> <span>${esc(x.txt)}</span></div>`).join(''):'<div class="sub">Nothing needs attention.</div>');
+  $('sheet').classList.add('open');
+}
+function bellGo(i){
+  const x=(window.BELL||[])[i]; if(!x) return;
+  closeSheet(); x.act(); page=1; show();
+  setTimeout(()=>{const l=$('list'); if(l) l.scrollIntoView({behavior:'smooth',block:'start'})},200);
+}
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',2500)}
+function when(s){if(!s)return'';const d=new Date(s);return d.toLocaleDateString('en-GB')+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}
+
+async function api(url,opt){
+  const r=await fetch(url,opt);
+  if(r.status===401){location.href='/login';throw new Error('login')}
+  if(!r.ok){let m='Error';try{m=(await r.json()).detail}catch(_){};throw new Error(m)}
+  return r.json();
+}
+
+let ME=null, scopeAll=false, incDone=false;
+const can=k=>!ME||ME.role==='admin'||(k==='bill'?ME.perm_billing!=='none':k==='billall'?ME.perm_billing==='all':k==='trk'?ME.perm_tracking:k==='ewb'?ME.perm_eway:k==='ewbx'?ME.perm_ewb_extend:true);
+const hideDone=()=>!!ME&&!incDone;
+function toggleDone(){ incDone=!incDone; applyMe(); show(); }
+function toggleScope(){ scopeAll=!scopeAll; applyMe(); load(); }
+function applyMe(){
+  if(!ME) return;
+  document.body.classList.toggle('no-bill',!can('bill'));
+  document.body.classList.toggle('no-trk',!can('trk'));
+  document.body.classList.toggle('no-ewb',!can('ewb'));
+  $('teamBtn').style.display=ME.role==='admin'?'':'none'; $('actBtn').style.display=ME.role==='admin'?'':'none'; $('mrBtn').style.display=ME.role==='admin'?'':'none';
+  const ex=ME.role!=='admin';
+  $('scopeBtn').style.display=(ex&&ME.view_all)?'':'none';
+  $('scopeBtn').textContent=scopeAll?'Show my GCs':'Show all GCs';
+  $('doneBtn').style.display=can('billall')?'':'none';
+  $('doneBtn').textContent=incDone?'Hide Bill Completed':'Include Bill Completed';
+  const m=$('mine'); m.style.display=ex?'':'none';
+  m.textContent=ex?((incDone?'':'Open GCs only · ')+(scopeAll?'Showing ALL GCs':'My GCs · '+(ME.exec_names.length?ME.exec_names.join(', '):'no Backend Executive assigned yet, ask the admin'))):'';
+}
+async function load(){
+  try{
+    const [gcs,st]=await Promise.all([api('/api/gc'+(scopeAll?'?scope=all':'')),api('/api/stats')]);
+    all=gcs; all.forEach(enrich); showStats(st); fillStatus(); show();
+  }catch(e){if(e.message!=='login')toast(e.message)}
+}
+
+let lastAt=null;
+function showStats(s){
+  const ls=s.last_sync||{};
+  $('meta').dataset.sync = ls.error ? `⚠ Sync error: ${ls.error}` : (ls.at? `Last sync: ${when(ls.at)}`:'');
+  const tm=x=>x?new Date(x).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true}):'-';
+  let nxt=tm(ls.next); if(ls.running) nxt='Refreshing now...';
+  else if(ls.next){ const m=Math.round((new Date(ls.next)-Date.now())/60000); if(m>=0) nxt+=` (in ${m} min)`; }
+  const el=$('refcards');
+  if(el) el.innerHTML=`<div class="stat ${ls.error?'red':'blue'}"><b style="font-size:19px">${ls.at?tm(ls.at):'Waiting...'}</b><span>Data Last Refreshed${ls.error?' (last attempt failed)':''}</span></div>
+    <div class="stat"><b style="font-size:19px">${nxt}</b><span>Next Refresh · automatic every 30 min</span><button class="btn" style="margin-top:8px;padding:6px 12px;font-size:13px" onclick="syncNow()" ${ls.running||syncing?'disabled':''}>⟳ Refresh Now</button></div>`;
+  if(lastAt!==null && ls.at && ls.at!==lastAt) load();   // a new sync finished: reload the data
+  lastAt=ls.at||lastAt;
+}
+setInterval(async()=>{ try{ showStats(await api('/api/stats')); }catch(_){} },60000);
+const TRIP=['Bill Pending','Bill Not Posted','Bill Completed','Ack Not Received','In-Transit','LR yet to be Booked','Physical Ack Pending','Waiting for Ack Soft Copy','Waiting for Unloading','Waiting for Gate-Entry','Inform to Naidu'];
+const BUCKETS=['Ontime','00 To 07 Days','08 To 15 Days','16 To 30 Days','Morethan 1 Month'];
+const BIG=99999;
+let nstat='', bucket='', istat='', sstat='', ewstat='', ewchk='', bstat='', ltstat='';
+let dstat='', rnstat='';
+const RNC=['Reached Destination, Gate Entry Not Recorded in Plum','Gate Reached, Unloading Not Done','Unloaded in Plum, Trip Not Ended in IntuTrack'];
+const DOCP={pend:g=>g.doc_pend,over:g=>g.doc_over,recv:g=>g.doc_recv,new:g=>g.docs_new_n>0};
+const LT=['PBL Own Loads','Other Customers'];
+const loadType=g=>/PBL\s*OWN\s*LOAD/i.test(g.party||'')?LT[0]:LT[1];
+const BILL=['Bill Completed','Bill Not Posted','Bill Pending','Not Billable Yet'];
+const NICB={all:['E-Way Bills Not Assigned to PBL','red',g=>true],exp:['Expired','red',g=>g.nic_days!==null&&g.nic_days<0],today:['Expires Today','red',g=>g.nic_days===0],tom:['Expires Tomorrow','amber',g=>g.nic_days===1],next:['Next 2 Days (day 2-3)','amber',g=>g.nic_days===2||g.nic_days===3]};
+const EWB=['Expired','Expires Today','Expires Tomorrow','Within 3 Days','Valid'];
+const ISTAT=['In Transit','GC Created, IntuTrack Link Not Attached','Reached but Not Ended','Trip Ended'];
+const SSTAT=['Offline','Online','Trip Not Added'];
+const ist=iso=>iso?new Date(iso).toLocaleString('en-GB',{timeZone:'Asia/Kolkata',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).replace(',',''):'';
+const okd=v=>v&&v!=='00-00-0000'&&v!=='0000-00-00'&&v!=='0';
+const num=v=>parseFloat(String(v||'').replace(/,/g,''))||0;
+const inr=n=>Math.round(n).toLocaleString('en-IN');
+const fd=d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.split('-').reverse().join('-'):d;
+function pd(s){ // DD-MM-YYYY -> Date (midnight) or null
+  const m=/^(\d\d)-(\d\d)-(\d{4})$/.exec(s||''); return (m&&okd(s))?new Date(+m[3],+m[2]-1,+m[1]):null;
+}
+function enrich(g){
+  // Same rules as the Power BI "Delay Days" / "Delay (Slab)" measures
+  g.bill_num=num(g.bill_value);
+  const today=new Date(new Date().toDateString());
+  const ago=d=>Math.round((today-d)/86400000);
+  const tr=Math.round(num(g.transit_days)), st=g.gc_status;
+  let delay=BIG, d;
+  if(['Active','Truck Placed','Loaded','Intu Check Status'].includes(st)){ d=pd(g.gc_date); if(d) delay=ago(d)-tr; }
+  else if(st==='UnLoad Confirm'){ d=pd(g.unl_plcmnt); if(d) delay=ago(d); }
+  else if(st==='UnLoaded'){ d=pd(g.unloaded_on); if(d) delay=ago(d)-7; }
+  else if(['Acknowledged','Bal Payment'].includes(st)){ d=pd(g.ack_received); if(d) delay=ago(d); }
+  g.delay=delay;
+  const ra=g.docs_req_at?new Date(g.docs_req_at).getTime():0;
+  const billDone=g.bill_state==='Bill Completed'||g.trip_status==='Bill Completed';
+  g.doc_pend=!!ra&&!(g.docs_after_req>0)&&!billDone;   // bill completed: documents no longer required
+  g.doc_over=g.doc_pend&&(Date.now()-ra>3*3600000);
+  g.doc_recv=!!ra&&g.docs_after_req>0;
+  g.bill_view=g.bill_state==='Bill Completed'?'Bill Completed':g.bill_state==='Bill Not Posted'?(loadType(g)===LT[0]?'':'Bill Not Posted'):g.bill_state==='Bill Not Completed'?(g.trip_status==='Bill Pending'?'Bill Pending':'Not Billable Yet'):(g.bill_state?'':'Not Billable Yet');
+  // E-way bills: ERP (manual, may list several) vs IntuTrack (live, per bill)
+  const istd=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'});
+  const toD=v=>v?new Date(v).toLocaleDateString('en-CA',{timeZone:'Asia/Kolkata'}):'';
+  const erpNos=String(g.ewb_no||'').split('/').map(x=>x.trim()).filter(x=>x&&x!=='0');
+  const erpDate=iso(g.ewb_upto);
+  let il=[]; try{il=JSON.parse(g.intu_ewb_list||'[]')}catch(_){}
+  g.ewb_erp=erpNos; g.ewb_erp_date=erpDate;
+  g.ewb_intu=il.map(x=>({no:String(x.n),date:toD(x.u),ext:parseInt(x.x)||0}));
+  const im={}; g.ewb_intu.forEach(x=>im[x.no]=x);
+  const dates=[]; erpNos.forEach(n=>dates.push(im[n]?im[n].date:erpDate));
+  g.ewb_intu.forEach(x=>{if(!erpNos.includes(x.no))dates.push(x.date)});
+  g.ewb_exp=dates.filter(Boolean).sort()[0]||'';      // earliest expiry among all bills
+  g.ewb_days=g.ewb_exp?Math.round((Date.parse(g.ewb_exp)-Date.parse(istd))/86400000):null;
+  g.ewb_extended=g.ewb_intu.some(x=>x.ext>0||(erpDate&&x.date>erpDate));
+  g.ewb_stale=!!erpDate&&g.ewb_intu.some(x=>erpNos.includes(x.no)&&x.date>erpDate);
+  g.ewb_diff=g.ewb_stale?Math.max(...g.ewb_intu.filter(x=>erpNos.includes(x.no)&&x.date>erpDate).map(x=>Math.round((Date.parse(x.date)-Date.parse(erpDate))/86400000))):0;   // extended in IntuTrack, ERP still old
+  g.ewb_multi=erpNos.length>1||g.ewb_intu.length>1;
+  try{g.ewb_nonic_l=g.ewb_nonic?JSON.parse(g.ewb_nonic):[]}catch(_){g.ewb_nonic_l=[]}
+  g.ewb_nonic_l.forEach(x=>{x.date=(im[x.n]&&im[x.n].date)||(erpNos.includes(x.n)?erpDate:''); x.days=x.date?Math.round((Date.parse(x.date)-Date.parse(istd))/86400000):null;});
+  const nd=g.ewb_nonic_l.map(x=>x.days).filter(v=>v!==null); g.nic_days=nd.length?Math.min(...nd):null;
+  g.ewb_nonic_on=g.ewb_nonic_l.length>0&&!g.intu_end_time&&!(g.tracking_link&&!g.intu_trip_status);   // IntuTrack trip ended: not required
+  g.ewb_mismatch=g.ewb_intu.length>0&&g.ewb_intu.some(x=>!erpNos.includes(x.no));
+  // trip already ended in IntuTrack (not running any more) but ERP still In-Transit: no extension needed, ERP just needs updating
+  g.trip_ended_erp_open=g.trip_status==='In-Transit'&&!!g.intu_end_time;
+  g.ewb_active=(g.trip_status==='In-Transit'||!!g.intu_trip_status)&&!g.trip_ended_erp_open;
+  g.ewb_bucket=(g.trip_status==='In-Transit'&&!g.trip_ended_erp_open&&g.ewb_days!==null)?(g.ewb_days<0?EWB[0]:g.ewb_days===0?EWB[1]:g.ewb_days===1?EWB[2]:g.ewb_days<=3?EWB[3]:EWB[4]):'';
+  g.rn_cat='';
+  if(g.intu_trip_status==='Reached but Not Ended'){
+    g.rn_cat=(okd(g.unloaded_on)||['UnLoaded','Acknowledged','Bal Payment'].includes(g.gc_status))?RNC[2]:(okd(g.vehicle_reached)||okd(g.unl_plcmnt))?RNC[1]:RNC[0];
+    const ri=g.intu_reached_at?new Date(g.intu_reached_at).getTime():0; g.rn_days=ri?Math.floor((Date.now()-ri)/86400000):'';
+  }
+  g.intu_status=g.intu_trip_status||(g.tracking_link?'Trip Ended':(g.trip_status==='Bill Completed'?'':'GC Created, IntuTrack Link Not Attached'));
+  g.sim_status=g.intu_sim||(g.tracking_link?'':'Trip Not Added');
+  g.tv=(g.trip_status==='Bill Not Posted'&&loadType(g)===LT[0])?'':g.trip_status;   // PBL own loads have no SJV: not counted as Bill Not Posted
+  g.bucket=delay<1?BUCKETS[0]:delay<8?BUCKETS[1]:delay<16?BUCKETS[2]:delay<31?BUCKETS[3]:BUCKETS[4];
+}
+function renderStats(){
+  try{updateBell()}catch(_){}
+  const rows=filtered('status'), counts={};
+  rows.forEach(g=>{if(g.tv)counts[g.tv]=(counts[g.tv]||0)+1});
+  const cur=$('fs').value;
+  const tile=(name,n,cls)=>`<div class="stat ${cls} ${cur===name?'on':''}" onclick="setStatus('${esc(name)}')"><b>${n}</b><span>${esc(name||'All')}</span></div>`;
+  $('stats').innerHTML=tile('',rows.length,'blue')+TRIP.filter(k=>counts[k]||cur===k).map(k=>tile(k,counts[k]||0,'')).join('')
+  if(can('bill')){ const nb=filtered('bill').filter(g=>g.bill_view==='Not Billable Yet').length;
+    $('stats').innerHTML+=`<div class="stat amber ${bstat==='Not Billable Yet'?'on':''}" onclick="setBill('Not Billable Yet')"><b>${nb}</b><span>Not Billable Yet</span></div>`; }
+  const drows=filtered('bucket'), dc={};
+  drows.forEach(g=>dc[g.bucket]=(dc[g.bucket]||0)+1);
+  $('dstats').innerHTML=BUCKETS.map(k=>`<div class="stat ${k==='Ontime'?'blue':'red'} ${bucket===k?'on':''}" onclick="setBucket('${k}')"><b>${dc[k]||0}</b><span>${k}</span></div>`).join('');
+  renderIntuTiles();
+  try{renderHero()}catch(_){}
+  try{loadInactive()}catch(_){}
+}
+function renderIntuTiles(){
+  const dr=filtered('doc');
+  const DT=[['pend','Docs Requested - Pending','amber'],['over','Pending More Than 3 Hours','red'],['recv','Docs Received','blue'],['new','New Docs (Not Opened Yet)','red']];
+  $('docstats').innerHTML=DT.map(([k,l,c])=>{const n=dr.filter(DOCP[k]).length; return `<div class="stat ${c} ${dstat===k?'on':''} ${k==='new'&&n>0?'blink':''}" onclick="setDoc('${k}')"><b>${n}${k==='new'&&n>0?' <i class="dot"></i>':''}</b><span>${l}</span></div>`}).join('');
+  const lr=filtered('lt').filter(g=>g.trip_status==='Bill Pending'), lc={}; lr.forEach(g=>{const k=loadType(g);lc[k]=(lc[k]||0)+1});
+  $('lstats').innerHTML=LT.map(k=>`<div class="stat ${k===LT[0]?'red':'blue'} ${ltstat===k?'on':''}" onclick="setLt('${k}')"><b>${lc[k]||0}</b><span>${k}</span></div>`).join('');
+  const bb=filtered('bill'), blc={}; bb.forEach(g=>{if(g.bill_view)blc[g.bill_view]=(blc[g.bill_view]||0)+1});
+  $('bstats').innerHTML=BILL.map(k=>`<div class="stat ${k==='Bill Completed'?'blue':k==='Bill Pending'?'red':k==='Bill Not Posted'?'red':'amber'} ${bstat===k?'on':''}" onclick="setBill('${k}')"><b>${blc[k]||0}</b><span>${k}</span></div>`).join('');
+  const cr=filtered('ewchk').filter(g=>g.ewb_active||g.trip_ended_erp_open);
+  const CH=[['stale','ERP Date Differs','red',g=>g.ewb_stale],['multi','Multiple E-Way Bills','amber',g=>g.ewb_multi],['mismatch','Number Mismatch','red',g=>g.ewb_mismatch],['ended','Trip Ended in IntuTrack, ERP Open','red',g=>g.trip_ended_erp_open]];
+  const nr=filtered('nic').filter(g=>g.ewb_nonic_on);
+  $('nstats').innerHTML=Object.keys(NICB).map(k=>`<div class="stat ${NICB[k][1]} ${nstat===k?'on':''}" onclick="setNic('${k}')"><b>${nr.filter(NICB[k][2]).length}</b><span>${NICB[k][0]}</span></div>`).join('');
+  $('cstats').innerHTML=CH.map(([k,l,c,f])=>`<div class="stat ${c} ${ewchk===k?'on':''}" onclick="setChk('${k}')"><b>${cr.filter(f).length}</b><span>${l}</span></div>`).join('');
+  const e=filtered('ewb'), ec={}; e.forEach(g=>{if(g.ewb_bucket)ec[g.ewb_bucket]=(ec[g.ewb_bucket]||0)+1});
+  $('estats').innerHTML=EWB.map(k=>`<div class="stat ${k==='Expired'||k==='Expires Today'?'red':k==='Expires Tomorrow'?'amber':''} ${ewstat===k?'on':''}" onclick="setEw('${k}')"><b>${ec[k]||0}</b><span>${k}</span></div>`).join('');
+  const a=filtered('istat'), ac={}; a.forEach(g=>ac[g.intu_status]=(ac[g.intu_status]||0)+1);
+  const b=filtered('sim'), bc={}; b.forEach(g=>{if(g.sim_status)bc[g.sim_status]=(bc[g.sim_status]||0)+1});
+  $('istats').innerHTML=ISTAT.map(k=>`<div class="stat ${istat===k?'on':''}" onclick="setIstat('${k}')"><b>${ac[k]||0}</b><span>${k}</span></div>`).join('')
+    +SSTAT.filter(k=>k==='Offline'||k==='Online').map(k=>`<div class="stat ${k==='Offline'?'red':'blue'} ${sstat===k?'on':''}" onclick="setSstat('${k}')"><b>${bc[k]||0}</b><span>${k}</span></div>`).join('');
+  const rr=filtered('rn').filter(g=>g.rn_cat);
+  $('rnstats').innerHTML=RNC.map((k,i)=>{const n=rr.filter(g=>g.rn_cat===k).length; return `<div class="stat ${i===2?'red':i===1?'amber':'blue'} ${rnstat===k?'on':''} ${i===2&&n>0?'blink':''}" onclick="rnstat=(rnstat==='${k}'?'':'${k}');page=1;show()"><b>${n}${i===2&&n>0?' <i class="dot"></i>':''}</b><span>${k}</span></div>`}).join('');
+  loadUnmatched(); loadPortal();
+  $('sstats').innerHTML=SSTAT.map(k=>`<div class="stat ${k==='Offline'?'red':k==='Online'?'blue':''} ${sstat===k?'on':''}" onclick="setSstat('${k}')"><b>${bc[k]||0}</b><span>${k}</span></div>`).join('');
+}
+function setLt(k){ if(ltstat===k){ltstat='';} else {ltstat=k; $('fs').value='Bill Pending';} page=1; show(); }
+let UNM=[], DUP=[];
+const PCARDS=[['total','Total E-Way Bills Created',''],['active','Active',''],['today','Expiring Today','red'],['tomorrow','Expiring Tomorrow','amber'],['expired','Expired','red'],['notplum','E-Way Bills Not in Plum (Active)','amber']];
+let PORT={}, EWR=[], EWT='';
+function downloadEwb(){
+  if(!EWR.length){toast('Nothing to download');return;}
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const H=['E-Way Bill No','Doc No','Plum GC No','Plum Status','Plum GC Status','IntuTrack Status','Doc Date','Generated On','Valid Upto','Status','Bucket','Delivery Place','Times Extended'];
+  const f=s=>(s||'').slice(0,16).replace('T',' ');
+  const lines=[H.map(q).join(',')].concat(EWR.map(r=>[r.ewb_no,r.doc_no,r.gc_no,r.plum_status,r.plum_gc_status,r.intu_status,r.doc_date,f(r.ewb_date),f(r.valid_upto),r.status,r.bucket,r.del_place,r.extended].map(q).join(',')));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([String.fromCharCode(65279)+lines.join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+  a.download='ewb_'+EWT.toLowerCase().replace(/[^a-z]+/g,'_')+'_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();a.remove();
+}
+async function loadPortal(){
+  let d={};
+  try{ const r=await fetch('/api/ewb/portal'); if(r.ok) d=await r.json(); }catch(e){}
+  PORT=d;
+  $('pstats').innerHTML=PCARDS.map(([k,t,c])=>`<div class="stat ${c}" onclick="openEwbPortal('${k}','${t}')"><b>${d[k]==null?'-':d[k]}</b><span>${t}</span></div>`).join('')
+    +(d.total==null?'<div class="sub" style="align-self:center;padding:0 8px">'+(d.configured?'No data yet':'Not connected yet')+'</div>':'');
+}
+const STATES={'Andhra Pradesh':37,'Telangana':36,'Odisha':21,'Chhattisgarh':22,'Jharkhand':20,'West Bengal':19,'Bihar':10,'Uttar Pradesh':9,'Madhya Pradesh':23,'Maharashtra':27,'Gujarat':24,'Rajasthan':8,'Haryana':6,'Punjab':3,'Delhi':7,'Karnataka':29,'Tamil Nadu':33,'Kerala':32,'Assam':18,'Uttarakhand':5,'Himachal Pradesh':2,'Goa':30};
+async function sendEwbWa(no){
+  const dg=v=>String(v||'').replace(/[^0-9]/g,'');
+  const nn=dg(no), NL=String.fromCharCode(10);
+  const g=all.find(x=>(x.ewb_erp||[]).some(e=>dg(e)===nn)||(x.ewb_intu||[]).some(e=>dg(e.no)===nn));
+  let p=g?tel(g.driver_phone).slice(-10):'';
+  if(p.length!==10){ p=dg(prompt('Driver mobile number (10 digits) for e-way bill '+no+':','')).slice(-10); if(p.length!==10){toast('Driver number needed');return;} }
+  try{
+    const r=await api('/api/ewb/share/'+encodeURIComponent(nn),{method:'POST'});
+    if(r.is_local && !confirm('You opened the app as "localhost", so the driver cannot open this link. Open the app using the public address and try again. Continue anyway?')) return;
+    const msg=['*P.B.L. TRANSPORT*', g?('GC '+g.gc_no+' · '+(g.vehicle_no||'')):'', 'E-way bill '+nn, 'Please keep this e-way bill with you during transit.', '',
+      '*>>> OPEN E-WAY BILL <<<*', r.url, '', '(Valid '+r.days+' days)'].filter((x,k)=>x!==''||k>3).join(NL);
+    try{await navigator.clipboard.writeText(r.url)}catch(_){}
+    if(g) logC(g.gc_no,'whatsapp','driver',p);
+    window.open('https://wa.me/91'+p+'?text='+encodeURIComponent(msg),'_blank'); toast('WhatsApp opened (link also copied)');
+  }catch(e){toast(e.message)}
+}
+function printEwb(no,detail){ window.open('/api/ewb/print/'+encodeURIComponent(no)+(detail?'?detail=1':''),'_blank'); }
+async function openExtend(no){
+  const r=EWR.find(x=>x.ewb_no===no); if(!r) return;
+  let L={}; try{ const q=await fetch('/api/ewb/vehicle-location?vehicle='+encodeURIComponent(r.vehicle||'')); if(q.ok) L=await q.json(); }catch(e){}
+  const sc=Object.entries(STATES).find(([n])=>n.toLowerCase()===String(L.state||'').toLowerCase().replace('orissa','odisha'));
+  const F=(lbl,inner)=>`<div style="margin:8px 0"><label style="display:block;font-size:13px;color:#555;margin-bottom:3px">${lbl}</label>${inner}</div>`;
+  const S='style="width:100%;box-sizing:border-box"';
+  $('panel').innerHTML=`<div class="row"><h2>Extend Validity</h2><button class="btn sec" onclick="backToPortal()">✕</button></div>
+   <div class="sub" style="margin:4px 0 8px">E-way bill <b>${esc(no)}</b> · GC ${esc(r.doc_no)} · valid upto <b>${esc((r.valid_upto||'').slice(0,16).replace('T',' '))}</b><br>
+   <b style="color:#b32424">This is filed with the NIC portal immediately and cannot be undone.</b> Allowed only from 8 hours before to 8 hours after expiry.</div>
+   <div class="sub" style="background:#eef6ee;padding:6px 8px;border-radius:6px">${L.city||L.pin?`Location taken from IntuTrack (last ping ${esc((L.last_ping||'').slice(0,16).replace('T',' '))}): ${esc(L.address||'')}. Please verify.`:'Vehicle is not running in IntuTrack, so enter the location manually.'}</div>
+   ${F('Vehicle No',`<input id="xv" ${S} value="${esc(r.vehicle||'')}">`)}
+   ${F('Current place of the vehicle',`<input id="xp" ${S} value="${esc(L.city||'')}" placeholder="e.g. Raipur">`)}
+   ${F('Current state',`<select id="xs" ${S}>${Object.entries(STATES).map(([n,c])=>`<option value="${c}" ${sc&&sc[1]===c?'selected':''}>${n}</option>`).join('')}</select>`)}
+   ${F('Pincode of current place (6 digits)',`<input id="xz" ${S} inputmode="numeric" maxlength="6" value="${esc(L.pin||'')}">`)}
+   ${F('Remaining distance to destination (km)',`<input id="xd" ${S} inputmode="numeric" value="${L.dist_km||''}">`)}
+   ${F('Reason',`<select id="xr" ${S}><option value="">-- Select reason --</option><option value="4">Transshipment</option><option value="1">Natural Calamity</option><option value="2">Law and Order Situation</option><option value="5">Accident</option><option value="99">Others</option></select>`)}
+   ${F('Remark',`<input id="xm" ${S} placeholder="e.g. Vehicle delayed due to breakdown">`)}
+   <button class="btn" style="margin-top:10px" onclick="doExtend('${no}')">Extend Now</button>`;
+}
+function busy(on,msg){
+  let o=$('busyov');
+  if(!on){ if(o) o.remove(); return; }
+  if(!o){ o=document.createElement('div'); o.id='busyov';
+    o.style.cssText='position:fixed;inset:0;background:rgba(255,255,255,.92);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px';
+    o.innerHTML='<img src="/assets/logo.png" style="height:80px;animation:bz 1.2s ease-in-out infinite" onerror="this.remove()"><div id="busymsg" style="margin-top:16px;font-size:18px;font-weight:600;color:#7b1c2e"></div><div style="margin-top:8px;color:#555;font-size:14px">Please wait, this can take 1-2 minutes.<br>Do not close or click again.</div><style>@keyframes bz{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.15);opacity:.6}}</style>';
+    document.body.appendChild(o); }
+  $('busymsg').textContent=msg||'Working...';
+}
+function backToPortal(){ if(window.lastPortalKey) openEwbPortal(window.lastPortalKey[0],window.lastPortalKey[1]); else closeSheet(); }
+async function doExtend(no){
+  const v=id=>$(id).value.trim();
+  const body={ewb_no:no,vehicle:v('xv'),place:v('xp'),state_code:v('xs'),pincode:v('xz'),distance:parseInt(v('xd'))||0,reason_code:v('xr'),remark:v('xm'),confirm:false};
+  if(!body.reason_code){toast('Select the reason');return;}
+  if(!body.vehicle||!body.place||!/^\d{6}$/.test(body.pincode)||body.distance<=0||!body.remark){toast('Fill all fields correctly');return;}
+  if(!confirm('Extend validity of E-way bill '+no+' now?\nVehicle '+body.vehicle+' at '+body.place+', '+body.distance+' km remaining.\nThis cannot be undone.')) return;
+  body.confirm=true;
+  busy(true,'Extending E-way bill '+no+' ...');
+  try{
+    const r=await fetch('/api/ewb/extend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json(); busy(false);
+    if(!r.ok){alert('Not extended: '+(d.detail||'error'));return;}
+    alert('Extended. New validity: '+(d.valid_upto||'updated'));
+    if(confirm('Print the updated e-way bill '+no+' now?')) printEwb(no);
+    else if(confirm('Send the updated e-way bill '+no+' to the driver on WhatsApp?')) sendEwbWa(no);
+    await loadPortal(); backToPortal();
+  }catch(e){busy(false);alert('Network error, check before retrying.');}
+}
+let CHK=[], ASK=[];
+const ASKQ=[
+ ['Plum stage',[ 'GC status is Loaded','GC status is UnLoad Confirm','GC status is UnLoaded','GC status is Acknowledged','GC status is Bal Payment',
+   'In-transit vehicles','Waiting for unloading','Waiting for gate entry','LR yet to be booked' ]],
+ ['Arrived - action needed',[ 'Reached destination, gate entry not recorded in Plum','Gate reached but unloading not done','Unloaded in Plum but trip not ended' ]],
+ ['IntuTrack / tracking',[ 'Offline vehicles','Online vehicles','Trip ended in IntuTrack','Trip ended in IntuTrack but ERP open','IntuTrack link not attached','In-transit GCs not added in IntuTrack' ]],
+ ['Delays',[ 'More than 30 days pending','8 to 15 days pending','In-transit more than 10 days','On time GCs pending' ]],
+ ['Acknowledgement and billing',[ 'Physical ack pending','Ack soft copy pending','Ack not received','Not billable yet','Bill pending','Bill pending own loads','Bill pending other customers','Bill not posted','Bill completed' ]],
+ ['Documents from drivers',[ 'Docs pending from drivers','Docs pending more than 3 hours','New docs not opened','Docs received' ]],
+ ['E-way bills',[ 'E-way bills expiring today','E-way bills expiring tomorrow','E-way bills already expired','E-way bills within 3 days','E-way bills not in Plum','E-way number mismatch','Multiple e-way bills','E-way date differs from Plum' ]]
+];
+const ASKT=[ ['GC no. + e-way expiry',' e-way expiry'],['Vehicle no. + where is it',' where is the vehicle'],['GC no. + driver phone',' driver phone'],['GC no. + billing status',' billing status'],['GC no. + docs',' docs'],['GC no. + notes',' notes'] ];
+function askPick(i,j){
+  const q=$('askq'); document.querySelectorAll('#asksheet .qchip').forEach(b=>b.classList.remove('on'));
+  const b=document.querySelector('#asksheet .qchip[data-i="'+i+'"][data-j="'+j+'"]'); if(b) b.classList.add('on');
+  if(i==='t'){ q.value=ASKT[j][1]; q.focus(); q.setSelectionRange(0,0); toast('Type the GC / vehicle number at the start, then press Ask'); return; }
+  q.value=ASKQ[i][1][j]; runAsk();
+}
+function openAsk(){
+  cur=null;
+  const chips=ASKQ.map((g,i)=>'<div class="qg"><div class="qt">'+esc(g[0])+'</div><div class="qc">'+g[1].map((t,j)=>'<button type="button" class="qchip" data-i="'+i+'" data-j="'+j+'" onclick="askPick(+this.dataset.i,+this.dataset.j)">'+esc(t)+'</button>').join('')+'</div></div>').join('');
+  const tpl='<div class="qg"><div class="qt">For one GC / vehicle (type the number first)</div><div class="qc">'+ASKT.map((t,j)=>'<button type="button" class="qchip t" data-i="t" data-j="'+j+'" onclick="askPick(this.dataset.i,+this.dataset.j)">'+esc(t[0])+'</button>').join('')+'</div></div>';
+  $('panel').innerHTML=`<div id="asksheet"><style>#asksheet .qg{margin:0 0 10px}#asksheet .qt{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--brand);margin:0 0 5px}
+   #asksheet .qc{display:flex;flex-wrap:wrap;gap:6px}#asksheet .qchip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:500 13px Poppins,system-ui,sans-serif;color:#333;cursor:pointer}
+   #asksheet .qchip:hover{border-color:var(--brand);color:var(--brand)}#asksheet .qchip.on{background:var(--brand);border-color:var(--brand);color:#fff}#asksheet .qchip.t{border-style:dashed}
+   #asksheet .qbox{max-height:34vh;overflow-y:auto;padding:2px 2px 0;margin-bottom:8px;border-bottom:1px solid #eee4e4}</style>
+   <div class="row"><h2>💬 Ask</h2><button class="btn sec" onclick="closeSheet()">✕</button></div>
+   <div class="sub" style="margin:4px 0 8px">Tap a question below: it is filled in and answered. You can also edit it or type your own, then press <b>Ask</b>. Add a customer, backend executive or city name at the end to narrow the list (example: <i>Bill pending Venkatasai</i>).</div>
+   <div class="qbox">${chips}${tpl}</div>
+   <textarea id="askq" rows="2" style="width:100%;box-sizing:border-box" placeholder="Or type your question here, e.g. 1941981 1941982 e-way expiry"></textarea>
+   <div class="row" style="margin:8px 0;gap:6px"><button class="btn" onclick="runAsk()">Ask</button><button class="btn sec" onclick="downloadChk()">⬇ Download</button></div>
+   <div id="gcres"></div></div>`;
+  $('sheet').classList.add('open');
+}
+async function runAsk(){
+  const t=$('askq').value; if(!t.trim()){toast('Type your question');return;}
+  $('gcres').innerHTML='<div class="sub">Looking up...</div>';
+  try{
+    const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:t})});
+    const d=await r.json(); if(!r.ok){$('gcres').innerHTML='<div class="sub">'+esc(d.detail||'Error')+'</div>';return;}
+    ASK=d; LASTLIST=null;
+    const w=t.toLowerCase().replace(/e-?\s?way\s?bills?/g,'ewb').replace(/\b(plum|plumbee|erp|webtel|nic|intutrack|intu track)\b/g,' '), has=re=>re.test(w);
+    const S={ewb:has(/\bewb|e-?way|expiry|expire|expir|expai|expair|validity|valid/), trk:has(/locat|where|track|\bping\b|\beta\b|\bsim\b|position/), drv:has(/driver|phone|mobile|owner|contact/),
+             bil:has(/\bbill|invoice|sjv|freight|amount|\bvalue/), doc:has(/\bdocs?\b|\bpod\b|\blr\b|photo|upload|document/), note:has(/\bnotes?\b|remark|follow|\bhold/), sts:has(/status|stage/)};
+    S.any=Object.values(S).some(Boolean);
+    window.ASKS=S;
+    if(!ASK.length && !/\d{7}/.test(t) && !/[A-Za-z]{2}\s?-?\d{1,2}\s?-?[A-Za-z]{0,3}\s?-?\d{4}/.test(t)){ const L=listAsk(t.toLowerCase()); if(L){ showList(L); return; } }
+    if(!ASK.length && S.ewb && !/\d{7}/.test(t) && !/[A-Za-z]{2}\s?-?\d{1,2}\s?-?[A-Za-z]{0,3}\s?-?\d{4}/.test(t)){ await ewbAgg(w,t); return; }
+    const found=ASK.filter(x=>x.found).map(x=>x.gc_no);
+    CHK=[];
+    if((S.ewb||!S.any)&&found.length){
+      try{ const r2=await fetch('/api/ewb/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({gcs:found.join(' ')})}); if(r2.ok) CHK=await r2.json(); }catch(e){}
+    }
+    renderAsk();
+  }catch(e){$('gcres').innerHTML='<div class="sub">Network error</div>';}
+}
+async function ewbAgg(w,t0){
+  let k='today', title='expiring today';
+  if(/not\s*in\s*(plum|erp)|not\s*(available|present|found|created)\s*in\s*(plum|erp)|missing\s*in\s*(plum|erp)|without\s*gc|no\s*gc/.test((t0||w).toLowerCase())){k='notplum';title='not in Plum (active)';}
+  else if(/tomorrow/.test(w)){k='tomorrow';title='expiring tomorrow';}
+  else if(/expired|already|crossed|over/.test(w)){k='expired';title='already expired';}
+  else if(/active|valid|running|live/.test(w)&&!/today/.test(w)){k='active';title='active (valid)';}
+  else if(/total|all|created/.test(w)&&!/today/.test(w)){k='total';title='in total';}
+  let d={rows:[]};
+  try{ const r=await fetch('/api/ewb/portal?bucket='+k); if(r.ok) d=await r.json(); else {$('gcres').innerHTML='<div class="sub">No access to E-way data.</div>';return;} }catch(e){}
+  const R=d.rows||[], f=v=>esc(v==null||v===''?'-':v), fm=s=>esc((s||'').slice(0,16).replace('T',' ')||'-');
+  const veh=new Set(R.map(r=>(r.vehicle||r.ewb_vehicle||r.ewb_no))).size;
+  const th='style="text-align:left;padding:4px 6px;border-bottom:2px solid #ccc;white-space:nowrap"', td='style="padding:4px 6px;border-bottom:1px solid #eee;white-space:nowrap"';
+  $('gcres').innerHTML=`<div style="margin:8px 0;font-weight:600">${R.length} E-way bill(s) ${title}, ${veh} vehicle(s).</div>`+
+    (R.length?`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th ${th}>Vehicle</th><th ${th}>GC</th><th ${th}>E-way No</th><th ${th}>Valid upto</th><th ${th}>Plum status</th><th ${th}>IntuTrack status</th></tr>`+
+    R.map(r=>`<tr><td ${td}><b>${f(r.vehicle)}</b></td><td ${td}>${r.gc_no?f(r.gc_no):'<span style="color:#b32424">Not in Plum</span>'}</td><td ${td}>${f(r.ewb_no)}</td><td ${td}><b>${fm(r.valid_upto)}</b></td><td ${td}>${f(r.plum_status)}</td><td ${td}>${f(r.intu_status)}</td></tr>`).join('')+`</table></div>`:'')+
+    `<div class="sub" style="margin-top:8px">Counts only vehicles not yet unloaded (Plum In-Transit / Waiting for Unloading, or no GC in Plum) and whose IntuTrack trip has not ended — same as the E-Way Bill Portal cards. Add words like <i>tomorrow</i>, <i>expired</i> or <i>active</i> to change the list.</div>`;
+}
+function ewbTable(){
+  const f=v=>esc(v==null||v===''?'-':v), nf=ASK.filter(x=>!x.found);
+  const rows=[];
+  CHK.filter(c=>c.found).forEach(c=>{
+    const ex=c.ewbs.length?c.ewbs:[{}];
+    ex.forEach(e=>rows.push({gc:c.gc_no,veh:c.vehicle,route:(c.from||'')+' → '+(c.to||''),no:e.ewb_no||'',pl:c.plum_upto,it:c.intu_upto,wt:wdt(e.webtel_upto),ext:e.extended,ps:c.plum_status,is:c.intu_status,wraw:e.webtel_upto||''}));
+  });
+  if(!rows.length&&!nf.length) return '<div class="sub">No E-way data found.</div>';
+  const dd=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?m[3]+'-'+m[2]+'-'+m[1]:''};
+  const dates=[...new Set(rows.map(r=>dd(r.wraw)).filter(Boolean))];
+  let sum='';
+  if(rows.length){
+    sum=dates.length===1?`<div style="margin:8px 0;font-weight:600">All ${rows.length} E-way bill(s) expire on ${esc(dates[0])}${/23:59/.test(rows[0].wt)?' (11:59 PM)':''} in Webtel/NIC.</div>`
+      :`<div style="margin:8px 0;font-weight:600">Expiry dates in Webtel/NIC: ${dates.map(esc).join(', ')}</div>`;
+  }
+  const flags=[];
+  rows.forEach(r=>{
+    if(r.ps==='In-Transit'&&r.is==='Trip Ended') flags.push(`GC ${r.gc}: Plum shows In-Transit but the IntuTrack trip has ended. Check whether the vehicle has reached and update Plum.`);
+    if(r.wraw&&r.pl&&dd(r.wraw)!==r.pl&&r.pl.slice(0,10)!==dd(r.wraw)) flags.push(`GC ${r.gc}: Plum date (${r.pl}) differs from Webtel (${dd(r.wraw)}). Update Plum.`);
+  });
+  const th='style="text-align:left;padding:4px 6px;border-bottom:2px solid #ccc;white-space:nowrap"', td='style="padding:4px 6px;border-bottom:1px solid #eee;white-space:nowrap"';
+  const T=`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th ${th}>GC</th><th ${th}>Vehicle</th><th ${th}>Route</th><th ${th}>E-way No</th><th ${th}>Plum</th><th ${th}>IntuTrack</th><th ${th}>Webtel (live)</th><th ${th}>Plum status</th><th ${th}>IntuTrack status</th></tr>`+
+    rows.map(r=>`<tr><td ${td}><b>${f(r.gc)}</b></td><td ${td}>${f(r.veh)}</td><td ${td}>${f(r.route)}</td><td ${td}>${f(r.no)}</td><td ${td}>${f(r.pl)}</td><td ${td}>${f(r.it)}</td><td ${td}><b>${f(r.wt)}</b></td><td ${td}>${f(r.ps)}</td><td ${td}>${f(r.is)}</td></tr>`).join('')+`</table></div>`;
+  return sum+(rows.length?T:'')+(flags.length?`<div style="margin-top:10px"><b>Notes</b><ul style="margin:4px 0 0 18px;padding:0">${[...new Set(flags)].map(x=>'<li class="sub">'+esc(x)+'</li>').join('')}</ul></div>`:'')+
+    nf.map(x=>`<div class="sub" style="margin-top:6px">${esc(x.gc_no||x.vehicle_no)}: ${esc(x.note||'not found in Plum')}</div>`).join('');
+}
+function renderAsk(){
+  const S=window.ASKS||{}, all=!S.any, f=v=>esc(v==null||v===''?'-':v), dt=s=>esc((s||'').slice(0,16).replace('T',' ')||'-');
+  if(S.ewb&&!S.trk&&!S.drv&&!S.bil&&!S.doc&&!S.note&&!S.sts){ $('gcres').innerHTML=ewbTable(); return; }
+  $('gcres').innerHTML=ASK.map(x=>{
+    if(!x.found) return `<div class="qrow" style="cursor:default"><b>${x.gc_no?'GC '+esc(x.gc_no):esc(x.vehicle_no)}</b><br><span class="sub">${esc(x.note||'No match found in Plum')}</span></div>`;
+    const P=[];
+    P.push(`<b>GC ${esc(x.gc_no)}</b> · ${f(x.vehicle_no)} <span class="sub">${f(x.from_city)} → ${f(x.to_city)} · ${f(x.party)}</span>`);
+    if(all||S.sts||true) P.push(`<span class="sub">Plum: <b>${f(x.trip_status)}</b>${x.gc_status?' · '+esc(x.gc_status):''} · IntuTrack: <b>${f(x.intu_status)}</b></span>`);
+    if(S.sts) P.push(`<span class="sub">GC date ${f(x.gc_date)} · Started ${f(x.start_date)} · Reached ${dt(x.vehicle_reached_time)} · Unloaded ${f(x.unloaded_on)} · Ack ${f(x.ack_received)}<br>Material ${f(x.material)} · Backend ${f(x.backend_exec)} · Operation ${f(x.oper_incharge)}</span>`);
+    if(all||S.trk) P.push(`<span class="sub">Location: ${f(x.intu_location)} · SIM ${f(x.intu_sim)} · Last ping ${dt(x.intu_last_ping)} · ${x.intu_dist_km?esc(x.intu_dist_km)+' km left':''} ${x.intu_eta?'· ETA '+dt(x.intu_eta):''}</span>`);
+    if(S.drv) P.push(`<span class="sub">Driver ${f(x.driver_name)} · ${f(x.driver_phone)}<br>Owner ${f(x.owner_name||x.vehicle_owner)} · ${f(x.owner_phone||x.owner_mobile)}</span>`);
+    if(S.bil) P.push(`<span class="sub">Billing: ${f(x.bill_state)} · Invoice ${f(x.invoice_no)} · SJV ${f(x.sjv_no)} · Freight ${f(x.freight_amt)} · Bill value ${f(x.bill_value)}</span>`);
+    if(S.doc) P.push(`<span class="sub">Documents: ${x.docs&&x.docs.length?esc(x.docs.join(', ')):'none received'}</span>`);
+    if(S.note) P.push(`<span class="sub">Hold: ${f(x.hold_remarks)} · Remarks: ${f(x.thread_remarks)}${(x.notes||[]).map(n=>'<br>• '+esc(n.note)+' ('+esc(n.by_user)+')').join('')}</span>`);
+    const c=CHK.find(y=>y.gc_no===x.gc_no);
+    if((S.ewb||all)&&c&&c.found) P.push(c.ewbs.length?c.ewbs.map(e=>`<span class="sub">E-way <b>${esc(e.ewb_no)}</b> expiry — Plum: <b>${f(c.plum_upto)}</b> · IntuTrack: <b>${f(c.intu_upto)}</b> · Webtel/NIC: <b>${esc(wdt(e.webtel_upto))}</b> ${e.status?'['+esc(e.status)+']':''} extended ${e.extended==null?'-':e.extended}x</span>`).join('<br>'):`<span class="sub">No E-way number in Plum (Plum ${f(c.plum_upto)}, IntuTrack ${f(c.intu_upto)})</span>`);
+    return `<div class="qrow" style="cursor:default">${P.join('<br>')}</div>`;
+  }).join('')||'<div class="sub">Nothing recognised. Type a 7-digit GC number, a vehicle number or a 12-digit E-way bill number, or ask a list question such as: <i>gate reached but unloading not done</i>, <i>in transit vehicles</i>, <i>offline vehicles</i>, <i>physical ack pending</i>, <i>bill pending</i>, <i>how many vehicles today eway bill expiry</i>.</div>';
+}
+const wdt=s=>{ if(!s) return '-'; const m=/^(\d{4})-(\d{2})-(\d{2})T?(\d{2})?:?(\d{2})?/.exec(s); return m? m[3]+'-'+m[2]+'-'+m[1]+(m[4]?' '+m[4]+':'+m[5]:'') : s; };
+function renderChk(){
+  $('gcres').innerHTML=CHK.map(x=>{
+    if(!x.found) return `<div class="qrow" style="cursor:default"><b>GC ${esc(x.gc_no)}</b><br><span class="sub">${esc(x.note||'Not found')}</span></div>`;
+    const ew=x.ewbs.length?x.ewbs.map(e=>`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #ddd">E-way <b>${esc(e.ewb_no)}</b><br>
+      Plum: <b>${esc(x.plum_upto||'-')}</b> · IntuTrack: <b>${esc(x.intu_upto||'-')}</b> · Webtel/NIC: <b>${esc(wdt(e.webtel_upto))}</b>
+      ${e.status?'<span class="tag">'+esc(e.status)+'</span>':''} <span class="sub">extended ${e.extended==null?'-':e.extended} time(s)</span></div>`).join('')
+      :`<div class="sub" style="margin-top:6px">No E-way bill number in Plum. Plum: ${esc(x.plum_upto||'-')} · IntuTrack: ${esc(x.intu_upto||'-')}</div>`;
+    return `<div class="qrow" style="cursor:default"><b>GC ${esc(x.gc_no)}</b> · ${esc(x.vehicle)} <span class="sub">${esc(x.from)} → ${esc(x.to)}</span><br>
+      <span class="sub">Plum: ${esc(x.plum_status||'-')}${x.gc_status?' · '+esc(x.gc_status):''} · IntuTrack: ${esc(x.intu_status)}</span>${ew}</div>`;
+  }).join('')||'<div class="sub">None.</div>';
+}
+let LASTLIST=null;
+function listAsk(w0){
+  const G=(typeof all!=='undefined'&&Array.isArray(all))?all:[];
+  const w=w0.toLowerCase().replace(/unlo\w*/g,'unload').replace(/veh\w*|vechi\w*/g,'vehicle').replace(/pendi?n?g?\b|pendng/g,'pending')
+    .replace(/e-?\s?way\s?bills?|eways?\b|\bewbs?\b/g,'ewb').replace(/\s+/g,' ');
+  const has=r=>r.test(w), raw=r=>r.test(w0.toLowerCase());
+  const ts=s=>g=>g.tv===s;
+  const num=s=>+(s||0);
+  let title='', fn=null;
+  const notUnl=/unload\s*(is\s*|was\s*|has\s*|have\s*)?(not|pending|yet|wait)|not\s*(yet\s*)?unload|wait\w*\s*(for\s*)?unload|without\s*unload/.test(w);
+  const unlDone=!notUnl&&/unload/.test(w)&&/complet|done|finish|over|unloaded|\bin plum\b/.test(w);
+  const rng=w.match(/(\d{1,4})\s*(?:to|-|and)\s*(\d{1,4})\s*days?/);
+  const dm=w.match(/(more than|over|above|greater than|morethan|exceed\w*|>|less than|below|under|within|upto|up to)?\s*(\d{1,4})\s*(days?|d|months?)\b/);
+  const monthWord=has(/(more than|over|above|greater than)\s*(a|1|one)?\s*month/);
+  const ewc=(has(/mismatch|mis-match|not\s*match|wrong\s*ewb/)?['E-way number mismatch (Plum vs actual)',g=>g.ewb_mismatch]:
+    has(/multiple|more than one|two\s*ewb|duplicate/)&&has(/ewb/)?['Multiple E-way bills',g=>g.ewb_multi]:
+    has(/date\s*differ|stale|validity\s*differ|date\s*mismatch|erp\s*date/)?['ERP date differs from E-way bill',g=>g.ewb_stale]:
+    has(/trip\s*ended/)&&has(/open|not\s*(closed|unload|complet)/)&&raw(/erp|plum/)?['Trip ended in IntuTrack, ERP open',g=>g.trip_ended_erp_open]:null);
+  const lw=w0.toLowerCase();
+  const GSV=/\d{7}/.test(lw)||!/gc\s*status|\bstatus\b|\bstage\b|\bgcs?\s*(is\s*|are\s*|shown\s*|showing\s*)?(in\s*)?(loaded|unloaded|acknowledged)\b/.test(lw)?null:(/un\s*load\s*confirm/.test(lw)?'UnLoad Confirm':/\bun\s*loaded\b/.test(lw)?'UnLoaded':/\bloaded\b/.test(lw)?'Loaded':/acknowledg|\back\b/.test(lw)?'Acknowledged':/bal(ance)?\s*pay/.test(lw)?'Bal Payment':null);
+  if(GSV){title='GC status is '+GSV;fn=g=>(g.gc_status||'').toLowerCase()===GSV.toLowerCase();}
+  else if(ewc){title=ewc[0];fn=g=>(g.ewb_active||g.trip_ended_erp_open)&&ewc[1](g);}
+  else if(has(/within\s*3\s*days|next\s*3\s*days|3\s*days?\s*(expir|left)/)&&has(/ewb|expir/)){title='E-way bills expiring within 3 days';fn=g=>g.ewb_bucket==='Within 3 Days';}
+  else if(rng&&!/\d{7}/.test(w)){const a=+rng[1],b=+rng[2];title='Pending GCs delayed '+a+' to '+b+' days';fn=g=>g.trip_status!=='Bill Completed'&&num(g.days)>=a&&num(g.days)<=b;}
+  else if(has(/on\s*-?\s*time/)&&has(/delay|gc|pending|how many|list|show/)){title='Pending GCs: Ontime';fn=g=>g.trip_status!=='Bill Completed'&&g.bucket==='Ontime';}
+  else if(monthWord||(dm&&!/\d{7}/.test(w)&&has(/delay|late|old|pending|more|over|above|less|below|under|within|gc|days/)&&!has(/ewb|expir|valid/))){
+    const n=monthWord?30:+dm[2]*(/month/.test(dm[3])?30:1), lt=!monthWord&&/less|below|under|within|upto|up to/.test(dm[1]||'');
+    title='Pending GCs delayed '+(lt?'up to ':'more than ')+n+' days';
+    const it=has(/in[\s-]?transit/); if(it) title='In-Transit GCs delayed '+(lt?'up to ':'more than ')+n+' days';
+    fn=g=>(it?g.trip_status==='In-Transit':g.trip_status!=='Bill Completed')&&(lt?num(g.days)<=n:num(g.days)>n);
+  }
+  else if(has(/\bdocs?\b|documents?|\bpods?\b/)&&!has(/\b\d{7}\b/)){
+    if(has(/more than|over|\b3\s*h|hours?|delay/)){title='Docs pending more than 3 hours';fn=DOCP.over;}
+    else if(has(/not\s*opened|new|unopened|unread/)){title='New docs (not opened yet)';fn=DOCP.new;}
+    else if(has(/pending|request|waiting|yet/)){title='Docs requested - pending from drivers';fn=DOCP.pend;}
+    else if(has(/receiv|upload|got|came/)){title='Docs received from drivers';fn=DOCP.recv;}
+    else {title='Docs requested - pending from drivers';fn=DOCP.pend;}
+  }
+  else if(unlDone&&/stop|end|clos|intu|trip|track|running/.test(w)){title='Unloaded in Plum, trip not ended in IntuTrack';fn=g=>g.rn_cat===RNC[2];}
+  else if(has(/gate\s*(entry)?\s*(not|pending)|not\s*(recorded|entered)|reached destination/)&&!notUnl){title=RNC[0];fn=g=>g.rn_cat===RNC[0];}
+  else if(has(/waiting for gate|gate\s*entry/)){title='Waiting for Gate-Entry';fn=ts('Waiting for Gate-Entry');}
+  else if(has(/gate|reach|arriv/)&&(notUnl||(has(/unload/)&&has(/not|pending|yet|but|wait|without/)))){title='Vehicles reached the gate, unloading not done';fn=g=>g.trip_status==='Waiting for Unloading';}
+  else if(has(/unload/)&&has(/not|pending|yet|wait/)){title='Waiting for unloading';fn=ts('Waiting for Unloading');}
+  else if(has(/not\s*ended|not\s*(yet\s*)?(stopped|closed)|trip\s*not\s*end|reached.*intu|intu.*reached|reached but/)){title='Reached in IntuTrack, trip not ended';fn=g=>!!g.rn_cat;}
+  else if(has(/trip\s*ended|ended\s*trips?|trips?\s*(are\s*)?(ended|closed|stopped)/)){title='Trip ended in IntuTrack';fn=g=>g.intu_status==='Trip Ended';}
+  else if(has(/(trip|vehicle|gc)?\s*not\s*(yet\s*)?added/)&&!has(/link/)){title='In-Transit GCs not added in IntuTrack (no tracking link)';fn=g=>g.trip_status==='In-Transit'&&!g.tracking_link;}
+  else if(has(/no\s*(intu)?\s*link|link\s*not|not\s*(attached|linked)|without\s*link|link\s*pending/)){title='Open GCs: IntuTrack link not attached';fn=g=>g.intu_status==='GC Created, IntuTrack Link Not Attached';}
+  else if(has(/offline|off\s*line|sim\s*off/)){title='Vehicles with SIM Offline';fn=g=>g.sim_status==='Offline';}
+  else if(has(/online|on\s*line/)){title='Vehicles with SIM Online';fn=g=>g.sim_status==='Online';}
+  else if(has(/inform.*naidu|naidu/)){title='Inform to Naidu';fn=ts('Inform to Naidu');}
+  else if(has(/lr\s*(yet|not)|yet to be booked|not\s*booked/)){title='LR yet to be Booked';fn=ts('LR yet to be Booked');}
+  else if(has(/\back\b|acknowledg/)&&has(/not\s*received/)&&!has(/soft|physical/)){title='Ack Not Received';fn=ts('Ack Not Received');}
+  else if(has(/\back\b|acknowledg/)&&has(/soft/)){title='Waiting for Ack Soft Copy';fn=ts('Waiting for Ack Soft Copy');}
+  else if(has(/\back\b|acknowledg/)){title='Physical Ack Pending';fn=ts('Physical Ack Pending');}
+  else if(has(/not\s*billable|billable\s*yet/)){title='Not Billable Yet';fn=g=>g.bill_view==='Not Billable Yet';}
+  else if(has(/not\s*posted|sjv\s*(not|pending)/)){title='Bill Not Posted';fn=ts('Bill Not Posted');}
+  else if(has(/own\s*loads?|pbl\s*own/)){title='Bill Pending - PBL own loads';fn=g=>g.trip_status==='Bill Pending'&&loadType(g)===LT[0];}
+  else if(has(/other\s*customers?/)&&has(/bill|pending/)){title='Bill Pending - other customers';fn=g=>g.trip_status==='Bill Pending'&&loadType(g)===LT[1];}
+  else if(has(/bill\s*pending|pending\s*bill|bills?\s*(is\s*|are\s*)?pending|invoice\s*pending|not\s*billed/)){title='Bill Pending';fn=ts('Bill Pending');}
+  else if(has(/bill\s*complet|billed|bill\s*done|billing\s*complet/)&&!has(/not/)){title='Bill Completed';fn=ts('Bill Completed');}
+  else if(has(/no\s*(intu)?\s*link|link\s*not|not\s*attached|without\s*link|link\s*pending/)){title='GC created, IntuTrack link not attached';fn=g=>g.intu_status==='GC Created, IntuTrack Link Not Attached';}
+  else if(has(/in[\s-]?transit|on the road|running|moving|on the way/)){
+    if(raw(/intu|track/)){title='In Transit (IntuTrack)';fn=g=>g.intu_status==='In Transit';}
+    else {title='In-Transit vehicles (Plum)';fn=ts('In-Transit');}
+  }
+  // optional filter by a name mentioned in the question (customer, backend, sales, owner, city)
+  const keys=['party','backend_exec','sales_person','oper_incharge','unload_incharge','vehicle_owner','owner_name','from_city','to_city'];
+  const names=new Map();
+  G.forEach(g=>keys.forEach(k=>{const v=String(g[k]||'').toLowerCase().trim(); if(v.length>=4&&!names.has(v)) names.set(v,k);}));
+  const hit=[...names.keys()].filter(v=>(' '+w+' ').includes(' '+v+' ')||(v.length>=6&&w.includes(v))).sort((a,b)=>b.length-a.length);
+  let nameFn=null;
+  if(hit.length){const h=hit[0]; nameFn=g=>keys.some(k=>String(g[k]||'').toLowerCase().trim()===h);}
+  if(!fn&&nameFn&&has(/pending|how many|list|show|all|gcs?|vehicle|details/)){title='Pending GCs';fn=g=>g.trip_status!=='Bill Completed';}
+  if(!fn) return null;
+  if(nameFn){const f0=fn; fn=g=>f0(g)&&nameFn(g); title+=' · '+hit[0];}
+  return {title, rows:G.filter(fn)};
+}
+function showList(L){
+  const R=L.rows, f=v=>esc(v==null||v===''?'-':v), dt=s=>esc((s||'').slice(0,16).replace('T',' ')||'-');
+  LASTLIST={title:L.title,rows:R};
+  const th='style="text-align:left;padding:4px 6px;border-bottom:2px solid #ccc;white-space:nowrap"', td='style="padding:4px 6px;border-bottom:1px solid #eee;white-space:nowrap"';
+  const veh=new Set(R.map(g=>g.vehicle_no)).size;
+  $('gcres').innerHTML=`<div style="margin:8px 0;font-weight:600">${R.length} GC(s) · ${veh} vehicle(s): ${esc(L.title)}</div>`+
+   (R.length?`<div style="overflow-x:auto"><table style="border-collapse:collapse;font-size:13px;width:100%"><tr><th ${th}>GC</th><th ${th}>Vehicle</th><th ${th}>Customer</th><th ${th}>Route</th><th ${th}>Plum status</th><th ${th}>IntuTrack</th><th ${th}>Reached (Plum)</th><th ${th}>Backend</th></tr>`+
+   R.slice(0,150).map(g=>`<tr><td ${td}><b>${f(g.gc_no)}</b></td><td ${td}>${f(g.vehicle_no)}</td><td ${td}>${f(g.party)}</td><td ${td}>${f(g.from_city)} → ${f(g.to_city)}</td><td ${td}>${f(g.trip_status)}</td><td ${td}>${f(g.intu_status)}</td><td ${td}>${dt(g.vehicle_reached_time)}</td><td ${td}>${f(g.backend_exec)}</td></tr>`).join('')+`</table></div>`+(R.length>150?`<div class="sub">Showing first 150. Use Download for all.</div>`:''):'');
+}
+function downloadChk(){
+  if(LASTLIST&&LASTLIST.rows.length&&!CHK.length){
+    const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const H=['GC No','Vehicle','Customer','From','To','Plum Status','IntuTrack Status','Reached (Plum)','Unloaded On','Backend Executive'];
+    const L=[H.map(q).join(',')].concat(LASTLIST.rows.map(g=>[g.gc_no,g.vehicle_no,g.party,g.from_city,g.to_city,g.trip_status,g.intu_status,g.vehicle_reached_time,g.unloaded_on,g.backend_exec].map(q).join(',')));
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([String.fromCharCode(65279)+L.join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+    a.download='ask_list_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a);a.click();a.remove(); return;
+  }
+  downloadChk0();
+}
+function downloadChk0(){
+  if(!CHK.length){toast('Nothing to download');return;}
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const H=['GC No','Vehicle','From','To','Plum Status','GC Status','IntuTrack Status','E-Way Bill No','Plum Expiry','IntuTrack Expiry','Webtel/NIC Expiry','Times Extended'];
+  const L=[H.map(q).join(',')];
+  CHK.forEach(x=>{ if(!x.found){L.push([x.gc_no,'Not found'].map(q).join(','));return;}
+    (x.ewbs.length?x.ewbs:[{}]).forEach(e=>L.push([x.gc_no,x.vehicle,x.from,x.to,x.plum_status,x.gc_status,x.intu_status,e.ewb_no||'',x.plum_upto,x.intu_upto,wdt(e.webtel_upto),e.extended==null?'':e.extended].map(q).join(','))); });
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([String.fromCharCode(65279)+L.join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+  a.download='gc_eway_check_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();a.remove();
+}
+async function addEwbManual(){
+  const v=$('xman').value.trim(); if(!v){toast('Enter the number');return;}
+  try{ const r=await fetch('/api/ewb/manual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ewb_no:v})}); const d=await r.json();
+    if(!r.ok){alert(d.detail||'Error');return;} toast('Added'); loadPortal(); openEwbPortal('notplum','E-Way Bills Not in Plum (Active)'); }catch(e){alert('Network error');}
+}
+async function openEwbPortal(k,title){
+  cur=null; window.lastPortalKey=[k,title];
+  $('panel').innerHTML='<div class="sub">Loading...</div>'; $('sheet').classList.add('open');
+  let d={rows:[]};
+  try{ const r=await fetch('/api/ewb/portal?bucket='+k); if(r.ok) d=await r.json(); }catch(e){}
+  const R=d.rows||[]; EWR=R; EWT=title;
+  const fm=s=>esc((s||'').slice(0,16).replace('T',' '));
+  $('panel').innerHTML=`<div class="row"><h2>${esc(title)} (${R.length})</h2><button class="btn" onclick="downloadEwb()">⬇ Download</button><button class="btn sec" onclick="closeSheet()">✕</button></div>
+    <div class="sub" style="margin:4px 0 8px">E-way bills from Webtel / NIC (last 20 days). Active, Expiring and Expired cards count only vehicles not yet unloaded in Plum (In-Transit / Waiting for Unloading, or no GC found) and whose IntuTrack trip is not ended. Total shows all.</div>`+
+    (k==='notplum'?`<div class="sub" style="margin:4px 0 8px">Active bills in Webtel whose number is not written in any GC in Plum. Add the number to the right GC in Plum. Bills that Webtel does not list can be added by hand:</div><div class="row" style="gap:6px"><input id="xman" placeholder="12-digit E-way bill number" inputmode="numeric" maxlength="14"><button class="btn" onclick="addEwbManual()">Add</button></div>`:'')+
+    (R.map(r=>`<div class="qrow" style="cursor:default"><b>${esc(r.ewb_no)}</b> <span class="tag">${esc(r.bucket)}</span>${r.in_plum?'':' <span class="tag" style="background:#fde8e8;color:#b32424">Not in Plum</span>'}${r.ignored?' <span class="tag">Not required</span>':''}<br>${r.from_name?`<span class="sub">${esc(r.from_name)} → ${esc(r.to_name)} · Vehicle <b>${esc(r.vehicle||'-')}</b></span><br>`:''}
+      <span class="sub">Doc No <b>${esc(r.doc_no)}</b> · Doc date ${esc(r.doc_date)}<br>Generated ${fm(r.ewb_date)} · Valid upto <b>${fm(r.valid_upto)}</b> · To ${esc(r.del_place)}<br>Extended ${r.extended||0} time(s)</span><br><span class="sub">Plum: ${r.gc_no?'GC <b>'+esc(r.gc_no)+'</b> · '+esc(r.plum_status||'-')+(r.plum_gc_status?' · '+esc(r.plum_gc_status):''):'<b style="color:#b32424">No GC in Plum</b>'}<br>IntuTrack: <b>${esc(r.intu_status||(r.vehicle?'Vehicle not running in IntuTrack':'-'))}</b>${r.intu_sim?' · '+esc(r.intu_sim):''}${r.intu_link?` · <a href="${esc(r.intu_link)}" target="_blank" rel="noopener" style="font-weight:700">Open IntuTrack link</a>`:''}</span>${(r.can_extend&&ME&&(ME.role==='admin'||ME.perm_ewb_extend))?`<br><button class="btn" style="margin-top:6px" onclick="openExtend('${r.ewb_no}')">Extend Validity</button>`:''}<br><button class="btn sec" style="margin-top:6px" onclick="printEwb('${r.ewb_no}')">🖨 Print</button> <button class="btn sec" style="margin-top:6px" onclick="printEwb('${r.ewb_no}',1)">🖨 Print with items</button> <button class="btn sec" style="margin-top:6px" onclick="sendEwbWa('${r.ewb_no}')">📲 Send to driver</button>${r.ignored?`<br><span class="sub">Marked <b>extension not required</b> by ${esc(r.ignored_by)}.</span> <button class="btn sec" style="margin-top:6px" onclick="ewbIgnore('${r.ewb_no}',false)">Undo</button>`:(r.bucket!=='Cancelled / Other'&&r.bucket!=='Expired'?`<br><button class="btn sec" style="margin-top:6px" onclick="ewbIgnore('${r.ewb_no}',true)">Extension not required</button>`:'')}</div>`).join('')||'<div class="sub">None.</div>');
+}
+async function ewbIgnore(no,on){
+  if(on&&!confirm('Mark e-way bill '+no+' as "extension not required" (trip finished)? It will leave the expiry cards. You can undo it from the Total list.')) return;
+  try{ const rr=await fetch('/api/ewb/ignore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ewb_no:no,ignore:on})}); if(!rr.ok){const dd=await rr.json().catch(()=>({})); throw new Error(dd.detail||'Failed');} toast(on?'Marked as not required':'Restored'); await loadPortal(); if(typeof lastPortalKey!=='undefined'&&lastPortalKey) openEwbPortal(lastPortalKey[0],lastPortalKey[1]); else closeSheet(); }
+  catch(e){ toast(e.message||'Failed'); }
+}
+async function loadUnmatched(){
+  if(!can('trk')){ UNM=[]; return; }
+  try{ UNM=await api('/api/intu/unmatched'); }catch(_){ UNM=[]; }
+  try{ DUP=await api('/api/intu/dups'); }catch(_){ DUP=[]; }
+  const el=$('istats'); if(!el||el.querySelector('.unm')) return;
+  const nv=new Set(DUP.map(d=>d.truck.replace(/\s+/g,'').toUpperCase())).size;
+  el.insertAdjacentHTML('beforeend',`<div class="stat amber unm" onclick="openDups()"><b>${nv}</b><span>Vehicles With 2+ Running Trips in IntuTrack</span></div>`);
+  el.insertAdjacentHTML('beforeend',`<div class="stat red unm" onclick="openUnmatched()"><b>${UNM.length}</b><span>In IntuTrack, Not in Plum</span></div>`);
+}
+function openDups(){
+  cur=null;
+  const g={}; DUP.forEach(d=>{const k=d.truck.replace(/\s+/g,'').toUpperCase(); (g[k]=g[k]||[]).push(d)});
+  $('panel').innerHTML=`<div class="row"><h2>Vehicles with 2+ running trips in IntuTrack (${Object.keys(g).length})</h2><button class="btn sec" onclick="closeSheet()">✕</button></div>
+    <div class="sub" style="margin:4px 0 8px">One vehicle should have only one running trip. End the extra trip(s) in IntuTrack.</div>`+
+    (Object.values(g).map(l=>`<div class="qrow" style="cursor:default"><b>${esc(l[0].truck)}</b> · ${l.length} running trips`+
+      l.map(d=>`<div style="margin-top:6px;padding-top:6px;border-top:1px dashed #ddd">${esc(d.src)} → ${esc(d.dest)} · <span class="tag">${esc(d.status)}</span> <span class="tag">${esc(d.sim||'-')}</span><br>
+        <span class="sub">Started ${esc((d.started||'').slice(0,16).replace('T',' '))} · E-way ${esc(d.ewb_nos||'-')}<br>${d.gc_no?'Linked to GC <b>'+esc(d.gc_no)+'</b>':'<b style="color:#b32424">Not linked to any GC in Plum</b>'}</span>
+        ${d.link?` · <a href="${esc(d.link)}" target="_blank">Open tracking link</a>`:''}</div>`).join('')+`</div>`).join('')||'<div class="sub">None.</div>');
+  $('sheet').classList.add('open');
+}
+function openUnmatched(){
+  cur=null;
+  $('panel').innerHTML=`<div class="row"><h2>Running in IntuTrack, not in Plum (${UNM.length})</h2><button class="btn sec" onclick="closeSheet()">✕</button></div>
+    <div class="sub" style="margin:4px 0 8px">These trips are running in IntuTrack but no GC in Plum carries their tracking link. Add the tracking link to the right GC in Plum.</div>`+
+    (UNM.map(u=>`<div class="qrow" style="cursor:default"><b>${esc(u.truck)}</b> · <span class="tag">${esc(u.sim||'-')}</span> <span class="tag">${esc(u.status)}</span><br>
+      ${esc(u.src)} → ${esc(u.dest)}<br><span class="sub">Started ${esc((u.started||'').slice(0,16).replace('T',' '))} · Last ping ${esc((u.last_ping||'').slice(0,16).replace('T',' '))}<br>${esc(u.location)}</span>
+      ${u.probable_gc?`<br><b style="color:#1a7f37">Probably GC ${esc(u.probable_gc)}</b> <span class="sub">(same ${esc(u.match_by)}) ${esc(u.gc_info)}</span>`:'<br><span class="sub">No GC found in Plum with this E-way bill / vehicle</span>'}${u.link?`<br><a href="${esc(u.link)}" target="_blank">Open tracking link</a>`:''}</div>`).join('')||'<div class="sub">None.</div>');
+  $('sheet').classList.add('open');
+}
+function setDoc(k){ dstat=(dstat===k?'':k); page=1; show(); }
+function setBill(k){ bstat=(bstat===k?'':k); page=1; show(); }
+function setNic(k){ nstat=(nstat===k?'':k); page=1; show(); }
+function setChk(k){ ewchk=(ewchk===k?'':k); page=1; show(); }
+function setEw(k){ ewstat=(ewstat===k?'':k); page=1; show(); }
+function setIstat(k){ istat=(istat===k?'':k); page=1; show(); }
+function setSstat(k){ sstat=(sstat===k?'':k); page=1; show(); }
+function setStatus(k){ $('fs').value = ($('fs').value===k?'':k); page=1; show(); }
+function setBucket(k){ bucket=(bucket===k?'':k); page=1; show(); }
+function kpiGo(k){ $('fs').value=(k==='all'?'':'In-Transit'); quick=(k==='nolink'?'nolink':''); page=1; show(); }
+function setQuick(k){quick=(quick===k?'':k);page=1;load()}
+
+function opts(sel, key){
+  const v=sel.value, counts={};
+  all.forEach(g=>{const x=g[key]; if(x) counts[x]=(counts[x]||0)+1});
+  sel.innerHTML='<option value="">All</option>'+
+    Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<option value="${esc(s)}">${esc(s)} (${n})</option>`).join('');
+  sel.value=v;
+}
+function fillStatus(){
+  const v=$('fs').value, c={}; all.forEach(g=>{if(g.tv)c[g.tv]=(c[g.tv]||0)+1});
+  $('fs').innerHTML='<option value="">All</option>'+TRIP.filter(k=>c[k]).map(k=>`<option value="${esc(k)}">${esc(k)} (${c[k]})</option>`).join(''); $('fs').value=v;
+}
+const PICK={
+  fc:{title:'Customer Name',vals:g=>[g.party]},
+  fo:{title:'Traffic In-Charge',vals:g=>[g.oper_incharge,g.unload_incharge]},
+  fsp:{title:'Sales Person',vals:g=>[g.sales_person]},
+  fe:{title:'Backend Executive',vals:g=>[g.backend_exec]},
+  fb:{title:'Broker Name',vals:g=>[g.owner_name]},
+  fv:{title:'Vehicle Owner',vals:g=>[g.vehicle_owner]}};
+let pk=null;
+function openPicker(id){
+  const counts={};
+  const shown={};
+  all.forEach(g=>[...new Set(PICK[id].vals(g).filter(Boolean).map(v=>v.trim()).filter(Boolean).map(v=>{const k=v.toLowerCase();shown[k]=shown[k]||v;return k}))]
+    .forEach(k=>counts[shown[k]]=(counts[shown[k]]||0)+1));
+  pk={id,items:Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0],undefined,{sensitivity:'base'}))};
+  $('pktitle').textContent=PICK[id].title; $('pksearch').value='';
+  $('picker').classList.add('open'); renderPick(); setTimeout(()=>$('pksearch').focus(),50);
+}
+function renderPick(){
+  const s=$('pksearch').value.trim().toLowerCase();
+  pk.shown=pk.items.filter(([n])=>!s||n.toLowerCase().includes(s));
+  $('pklist').innerHTML='<div class="pkrow" onclick="pkChoose(-1)"><span><u><b style="color:var(--brand);font-weight:700">All</b></u></span></div>'+
+    pk.shown.map(([n,c],i)=>`<div class="pkrow" onclick="pkChoose(${i})"><span>${esc(n)}</span><b>${c}</b></div>`).join('');
+}
+function pkChoose(i){
+  const el=$(pk.id);
+  if(i<0){el.value='';el.dataset.exact='';}
+  else{el.value=pk.shown[i][0];el.dataset.exact='1';}
+  closePicker(); page=1; show();
+}
+function pkProceed(){
+  const s=$('pksearch').value.trim();
+  if(s){const el=$(pk.id);el.value=s;el.dataset.exact='';closePicker();page=1;show();} else closePicker();
+}
+function closePicker(){ $('picker').classList.remove('open'); }
+function clearFilters(){
+  ['fd','td','fo','fe','fc','fv','fb','fsp','fs','fi','q'].forEach(i=>$(i).value=''); srchMode(); quick=''; nstat=''; bucket=''; istat=''; sstat=''; rnstat=''; ewstat=''; ewchk=''; bstat=''; ltstat=''; dstat=''; page=1; load();
+}
+function iso(s){ // DD-MM-YYYY -> YYYY-MM-DD
+  const m=/^(\d\d)-(\d\d)-(\d{4})$/.exec(s||''); return m?`${m[3]}-${m[2]}-${m[1]}`:'';
+}
+function pm(id,...vals){ // picker match: exact if chosen from list, contains if typed
+  const f=$(id).value.trim().toLowerCase(); if(!f) return true;
+  const ex=$(id).dataset.exact==='1';
+  return vals.some(v=>{v=String(v||'').toLowerCase(); return ex? v===f : v.includes(f)});
+}
+const has=(val,f)=>!f||String(val||'').toLowerCase().includes(f.trim().toLowerCase());
+
+function filtered(ign){
+  const q=$('q').value.trim().toLowerCase(), fs=$('fs').value,
+        fd=$('fd').value, td=$('td').value, fo=$('fo').value, fc=$('fc').value, fv=$('fv').value, fb=$('fb').value;
+  let r=all.filter(g=>{
+    if(ign!=='status'&&ign!=='bill'&&hideDone()&&$('fs').value!=='Bill Completed'&&bstat!=='Bill Completed'&&!($('q')&&$('q').value.trim())&&(g.trip_status==='Bill Completed'||g.bill_state==='Bill Completed')) return false;   // Bill Completed stays off the home list until its card is clicked or a GC is searched
+    if(ign!=='status' && fs && g.tv!==fs) return false;
+    if(ign!=='bucket' && bucket && g.bucket!==bucket) return false;
+    if(ign!=='rn' && rnstat && g.rn_cat!==rnstat) return false;
+    if(ign!=='istat' && istat && g.intu_status!==istat) return false;
+    if(ign!=='ewb' && ewstat && g.ewb_bucket!==ewstat) return false;
+    if(ign!=='doc' && dstat && !DOCP[dstat](g)) return false;
+    if(ign!=='lt' && ltstat && loadType(g)!==ltstat) return false;
+    if(ign!=='bill' && bstat && g.bill_view!==bstat) return false;
+    if(ign!=='nic' && nstat && !(g.ewb_nonic_on&&NICB[nstat][2](g))) return false;
+    if(ign!=='ewchk' && ewchk && !(ewchk==='stale'?g.ewb_stale:ewchk==='multi'?g.ewb_multi:ewchk==='ended'?g.trip_ended_erp_open:g.ewb_mismatch)) return false;
+    if(ign!=='sim' && sstat && g.sim_status!==sstat) return false;
+    const fi=$('fi').value; if(fi==='yes'&&!g.tracking_link) return false; if(fi==='no'&&g.tracking_link) return false;
+    const d=iso(g.gc_date);
+    if(fd && (!d || d<fd)) return false;
+    if(td && (!d || d>td)) return false;
+    if(!pm('fo',g.oper_incharge,g.unload_incharge)||!pm('fe',g.backend_exec)||!pm('fsp',g.sales_person)||!pm('fc',g.party)||!pm('fv',g.vehicle_owner)||!pm('fb',g.owner_name)) return false;
+    if(quick==='nolink' && !(g.trip_status==='In-Transit'&&!g.tracking_link)) return false;
+    if(quick==='late' && !(g.days>3)) return false;
+    if(quick==='hold' && !g.hold_remarks) return false;
+    if(quick==='nonote' && g.last_note) return false;
+    if(!q) return true;
+    const qd=q.replace(/\D/g,'');
+    if(qd.length>=5 && [g.driver_phone,g.owner_phone,g.owner_mobile,g.cus_load_mobile,g.cus_unl_mobile].some(p=>String(p||'').replace(/\D/g,'').includes(qd))) return true;
+    return [g.gc_no,g.vehicle_no,g.party,g.driver_name,g.wo_no,g.from_city,g.to_city,g.owner_name]
+      .some(x=>String(x||'').toLowerCase().includes(q));
+  });
+  const s=$('sort').value;
+  if(s==='delay') r.sort((a,b)=>b.delay-a.delay);
+  else if(s==='ewb') r.sort((a,b)=>(a.ewb_exp||'9999').localeCompare(b.ewb_exp||'9999'));
+  else if(s==='new') r.sort((a,b)=>(a.days??0)-(b.days??0));
+  else if(s==='party') r.sort((a,b)=>String(a.party).localeCompare(b.party));
+  else r.sort((a,b)=>(b.days??0)-(a.days??0));
+  return r;
+}
+
+function card(g){
+  const late=g.delay>0, ph=tel(g.driver_phone);
+  const dt=(d,tm)=>okd(d)?fd(d)+(tm&&tm!=='00:00'?' '+tm:''):'-';
+  return `<div class="gc ${late?'late':''} ${g.hold_remarks?'hold':''}" onclick="openGc('${esc(g.gc_no)}')">
+    <div class="row"><span class="gcno">GC ${esc(g.gc_no)}</span><span class="days">${g.delay>=BIG?'No date':late?'Delay '+g.delay+' d':'Ontime'}</span></div>
+    <div class="party">${esc(g.party)}</div>
+    <div class="sub">${esc(g.from_city)} → ${esc(g.to_city)} · ${esc(g.gc_date)}</div>
+    <div class="sub">🚛 ${esc(g.vehicle_no)} · ${esc(g.driver_name)}</div>
+    <div style="margin-top:5px"><span class="tag" style="font-weight:700">${esc(g.trip_status)}</span><span class="tag">${esc(g.gc_status)}</span>${g.pod_file?'<span class="tag">📎 POD</span>':''}${g.rn_cat?`<span class="tag" style="background:#d97706;color:#fff">${esc(g.rn_cat)} · ${g.rn_days}d</span>`:''}${g.docs_new_n>0?`<span class="tag" style="background:#1a7f37;color:#fff">🆕 ${g.docs_new_n} new doc(s)</span>`:g.docs_n?`<span class="tag">📎 ${g.docs_n} doc(s)</span>`:''}${g.doc_over?'<span class="tag" style="background:#b32424;color:#fff">⏳ Docs pending 3h+</span>':g.doc_pend?`<span class="tag" style="background:#d97706;color:#fff">⏳ Docs requested ${when(g.docs_req_at)}</span>`:''}</div>
+    ${g.bill_view?`<div class="sub" style="margin-top:5px">🧾 <b style="color:${g.bill_view==='Bill Completed'?'#1a7f37':g.bill_view==='Bill Pending'?'#b32424':'#b7791f'}">${g.bill_view}</b>${g.invoice_no?' · Inv '+esc(g.invoice_no):''}${g.sjv_no?' · SJV '+esc(g.sjv_no):''}</div>`:''}
+    <div class="mini">
+      <div><i>Transit Days</i>${num(g.transit_days)||'-'}</div>
+      ${can('bill')?`<div><i>Bill Value</i>${g.bill_num?inr(g.bill_num):'-'}</div>`:''}
+      <div><i>Reached At Gate</i>${dt(g.vehicle_reached)}</div>
+      <div><i>Unloading Placement</i>${dt(g.unl_plcmnt)}</div>
+      <div><i>Unloaded On</i>${dt(g.unloaded_on)}</div>
+      ${can('bill')?`<div><i>Ack Received On</i>${dt(g.ack_received)}</div>`:''}
+    </div>
+    ${(g.ewb_erp.length||g.ewb_intu.length)?`<div class="ewb">
+      ${g.ewb_erp.length?`<div>🧾 <b>ERP</b> · ${esc(g.ewb_erp.join(', '))} · till <b>${g.ewb_erp_date?fd(g.ewb_erp_date):'-'}</b></div>`:''}
+      ${g.ewb_intu.length?`<div>🛰 <b>IntuTrack</b> · ${g.ewb_intu.map(x=>esc(x.no)+' · till <b>'+fd(x.date)+'</b>'+(x.ext?' (ext '+x.ext+'x)':'')).join(' | ')}</div>`:''}
+      ${g.trip_ended_erp_open?`<span class="tag" style="background:#b32424;color:#fff">Trip ended in IntuTrack ${ist(g.intu_end_time)} · update ERP</span>`:''}${g.ewb_stale?`<span class="tag" style="background:#b32424;color:#fff">ERP date differs (+${g.ewb_diff} d)</span>`:''}${g.ewb_mismatch?'<span class="tag" style="background:#b32424;color:#fff">Number mismatch</span>':''}${g.ewb_multi?'<span class="tag">Multiple E-way bills</span>':''}${g.ewb_nonic_on?'<span class="tag" style="background:#b32424;color:#fff">Not assigned to PBL: '+g.ewb_nonic_l.map(x=>esc(x.n)+' ('+esc(x.src)+(x.date?', expires '+fd(x.date):'')+')').join(', ')+'</span>':''}${g.ewb_bucket&&g.ewb_bucket!=='Valid'?`<span class="tag" style="background:#d97706;color:#fff">${g.ewb_bucket}</span>`:''}
+    </div>`:''}
+    ${g.intu_last_ping?`<div class="intu"><div>📍 <b>${esc(g.intu_location||'-')}</b></div><div class="sub">Last track ${ist(g.intu_last_ping)} · ${g.intu_sim==='Online'?'🟢 Online':'🔴 Offline'}${g.intu_dist_km?` · ${esc(g.intu_dist_km)} km to go`:''}</div><div class="sub">${g.intu_trip_status==='Reached but Not Ended'?`✅ Reached destination${g.intu_reached_at?' · '+ist(g.intu_reached_at):''} (trip not ended)`:'🚚 On the way'}${g.intu_eta?` · ETA ${ist(g.intu_eta)}`:''}</div></div>`:''}
+    ${g.thread_remarks?`<div class="holdtxt" style="background:#f3eded">💬 ${esc(g.thread_remarks).replace(/\s+/g,' ').slice(0,140)}</div>`:''}
+    ${g.hold_remarks?`<div class="holdtxt">⚠ ${esc(g.hold_remarks).slice(0,140)}</div>`:''}
+    ${g.last_note?`<div class="note">📝 ${esc(g.last_note)} <i>– ${esc(g.last_note_by)}, ${when(g.last_note_at)}</i></div>`:''}
+    ${dcTag(g)}
+    <div class="acts" onclick="event.stopPropagation()">
+      ${ph?`<a class="call" href="tel:${ph}" onclick="logC('${esc(g.gc_no)}','call','driver','${ph}')">📞 Driver</a>`:''}
+      <button class="wheelbtn" onclick="openWheel('${esc(g.gc_no)}')" title="Open the action wheel">&#9678; Actions</button>
+    </div></div>`;
+}
+
+function openWheel(no){
+  const g=all.find(x=>x.gc_no===no); if(!g) return;
+  const A=[], ph=tel(g.driver_phone), bp=tel(g.owner_phone);
+  if(ph) A.push(['\u{1F4DE}','Driver',()=>{logC(no,'call','driver',ph);location.href='tel:'+ph},1]);
+  if(bp) A.push(['\u{1F4DE}','Broker',()=>{logC(no,'call','broker',bp);location.href='tel:'+bp},1]);
+  if(g.tracking_link) A.push(['\u{1F4CD}','Track',()=>{window.open(g.tracking_link,'_blank','noopener')},1]);
+  A.push(['\u{1F4C1}','Docs',()=>requestDocs(no)]);
+  A.push(['\u{1F4DD}','Note',()=>openGc(no)]);
+  A.push(['\u{1F4AC}','WhatsApp',()=>waAlert(no),1]);
+  A.push(['\u2709','Mail',()=>waAlert(no,'mail'),1]);
+  A.push(['\u{1F465}','Teams',()=>waAlert(no,'teams'),1]);
+  const n=A.length, cx=150, cy=150, R=146, r=62, step=2*Math.PI/n, st=-Math.PI/2-step/2;
+  const pt=(rad,a)=>[cx+rad*Math.cos(a),cy+rad*Math.sin(a)];
+  let segs='';
+  A.forEach((a,i)=>{
+    const a0=st+i*step, a1=a0+step, am=(a0+a1)/2;
+    const p0=pt(R,a0),p1=pt(R,a1),p2=pt(r,a1),p3=pt(r,a0), lg=step>Math.PI?1:0, t=pt((R+r)/2,am);
+    segs+=`<g class="seg" data-i="${i}" onmouseenter="wheelHot(${i})"><path d="M${p0[0]},${p0[1]} A${R},${R} 0 ${lg} 1 ${p1[0]},${p1[1]} L${p2[0]},${p2[1]} A${r},${r} 0 ${lg} 0 ${p3[0]},${p3[1]} Z"/>`+
+      `<text class="em" x="${t[0]}" y="${t[1]-3}">${a[0]}</text><text x="${t[0]}" y="${t[1]+17}">${a[1]}</text></g>`;
+  });
+  window.WHEEL=A;
+  const d=document.createElement('div'); d.id='wheel';
+  d.onclick=e=>{ const sg=e.target.closest('.seg'); if(sg){ const f=window.WHEEL[+sg.dataset.i]; if(!f[3]) closeWheel(); f[2](); } else closeWheel(); };
+  d.innerHTML=`<svg viewBox="0 0 300 300"><circle cx="150" cy="150" r="148" fill="#fff"/>${segs}<circle cx="150" cy="150" r="${r-4}" fill="#fff" stroke="#e6e3f7" stroke-width="4"/>`+
+    `<text id="wc1" x="150" y="148" text-anchor="middle" style="font:800 17px sans-serif;fill:#222">GC ${esc(g.gc_no)}</text><text id="wc2" x="150" y="168" text-anchor="middle" style="font:600 12px sans-serif;fill:#777">${esc(g.vehicle_no||'')}</text></svg>`;
+  document.body.appendChild(d);
+}
+function wheelHot(i){ const a=(window.WHEEL||[])[i]; const t=document.getElementById('wc2'); if(a&&t) t.textContent='\u2192 '+a[1]; }
+function closeWheel(){ const d=document.getElementById('wheel'); if(d) d.remove(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeWheel(); });
+async function waAlert(no,ch){
+  const g=all.find(x=>x.gc_no===no); if(!g) return;
+  const w=null;
+  try{
+    const r=await fetch('/api/gc/'+encodeURIComponent(no)+'/contacts'); const all0=await r.json();
+    if(!r.ok) throw new Error((all0&&all0.detail)||'Failed');
+    const d=all0.map(c=>Object.assign(c,{ok:!!(ch==='mail'?c.email:ch==='teams'?(c.email&&c.internal):c.mobile)}));
+    if(!d.some(c=>c.ok)){ toast(ch==='teams'?'No team member with an e-mail is linked to this GC. Map the Plum name and e-mail on the Team page.':ch==='mail'?'No e-mail found for this GC. Map the Plum name and e-mail on the Team page.':'No mobile number found for this GC. Map the Plum name and mobile on the Team page.'); return; }
+    const act={[RNC[0]]:'Vehicle is near the destination. Please confirm gate entry and update Reached At Gate in Plum.',[RNC[1]]:'Vehicle is at the gate. Please follow up unloading and update Unloaded On in Plum.',[RNC[2]]:'Unloading is done in Plum but the IntuTrack trip is still running. Please end the trip in IntuTrack.'};
+    const cat=g.rn_cat||('Follow-up: '+(g.trip_status||'GC'));
+    const L=['*'+(g.rn_cat?'Action needed: ':'')+cat+'*','',
+      '*GC No:* '+g.gc_no,'*Vehicle:* '+(g.vehicle_no||'-'),'*Customer:* '+(g.party||'-'),'*Route:* '+(g.from_city||'-')+' to '+(g.to_city||'-')];
+    if(g.driver_name||g.driver_phone) L.push('*Driver:* '+(g.driver_name||'')+(g.driver_phone?' ('+g.driver_phone+')':''));
+    if(okd(g.unloaded_on)) L.push('*Unloaded On (Plum):* '+g.unloaded_on);
+    if(!g.rn_cat){
+      L.push('*Status (Plum):* '+(g.trip_status||'-')+(g.gc_status?' / '+g.gc_status:''));
+      if(g.delay>0&&g.delay<BIG) L.push('*Delay:* '+g.delay+' days');
+      if(g.last_note) L.push('*Last note:* '+g.last_note);
+    }
+    L.push('','*What to do:* '+(act[g.rn_cat]||'Please follow up this GC and update Plum.'));
+    if(g.tracking_link) L.push('','*IntuTrack link:*',g.tracking_link);
+    L.push('','Thank you.');
+    const msg=L.join('\n');
+    showCompose(g,ch||'wa',d,ch?msg.replace(/\*/g,''):msg,cat);
+  }catch(e){ if(w) w.close(); toast(e.message||'Failed'); }
+}
+function showCompose(g,ch,list,msg,cat){
+  closeCompose();
+  const kind=ch==='mail'?'E-mail':ch==='teams'?'Teams message':'WhatsApp';
+  const first=-1;   /* nobody is ticked by default: the sender must choose */
+  const opt=list.map((c,i)=>{
+    const who=c.name?esc(c.name):'<i>not set in Plum</i>';
+    const via=c.ok?esc(ch==='wa'?c.mobile:c.email):(c.missing||!(ch==='wa'?c.mobile:c.email)?(ch==='wa'?'no mobile number':'no e-mail'):'Teams: company people only');
+    const also=(c.also&&c.also.length)?'<div class="rs">also '+esc(c.also.join(', '))+'</div>':'';
+    return `<label class="rc${c.ok?'':' off'}${i===first?' on':''}"><input type="checkbox" name="cmpTo" value="${i}" ${c.ok?'':'disabled'} ${i===first?'checked':''}><div class="rb"><div class="rl">${esc(c.label)}${c.ok&&!c.internal?' <span class="rx">external</span>':''}</div><div class="rn">${who}</div><div class="rs">${via}</div>${also}</div></label>`;}).join('');
+  const o=document.createElement('div'); o.id='cmp';
+  o.innerHTML=`<div class="cbox"><div class="row ch"><h3 style="margin:0">${kind} &middot; GC ${esc(g.gc_no)}</h3><button class="btn sec" onclick="closeCompose()">&#10005;</button></div>
+    <div class="cb"><div class="sub" style="margin:0 0 4px">To (tick one or more)</div>
+    <style>#cmpTo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}@media(max-width:560px){#cmpTo{grid-template-columns:1fr}}
+    #cmpTo .rc{display:flex;gap:8px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;cursor:pointer;background:#fff;min-width:0}
+    #cmpTo .rc input{margin-top:4px;accent-color:var(--brand)}#cmpTo .rc.on{border-color:var(--brand);background:#fbf1f2}
+    #cmpTo .rc.off{opacity:.5;cursor:not-allowed;background:#f6f4f4}#cmpTo .rb{min-width:0}
+    #cmpTo .rl{font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--brand)}
+    #cmpTo .rn{font-weight:600;font-size:14px;overflow-wrap:anywhere}#cmpTo .rs{font-size:12px;color:#777;overflow-wrap:anywhere}
+    #cmpTo .rx{background:#b32424;color:#fff;border-radius:6px;padding:0 5px;font-size:10px;margin-left:4px}</style>
+    <div id="cmpTo">${opt}</div>
+    <div class="sub" id="cmpExt" style="color:#b32424;display:none;margin-bottom:6px">External party: check the message before sending.</div>
+    ${ch==='wa'?`<div class="sub" style="margin:2px 0 4px">Another mobile number (optional)</div>
+    <div style="display:flex;gap:6px"><input id="cmpN" type="tel" inputmode="numeric" maxlength="14" autocomplete="off" placeholder="10-digit mobile number" style="flex:1;padding:8px;border:1px solid var(--line);border-radius:8px"><button class="btn sec" id="cmpNAdd" type="button">Add</button></div><div id="cmpNChips" style="margin-bottom:8px"></div>`:`<div class="sub" style="margin:2px 0 4px">Also forward to another person (optional)</div>
+    <div style="display:flex;gap:6px"><input id="cmpX" list="cmpPeople" autocomplete="off" placeholder="Type a name or e-mail" style="flex:1;padding:8px;border:1px solid var(--line);border-radius:8px"><button class="btn sec" id="cmpAdd" type="button">Add</button></div>
+    <datalist id="cmpPeople"></datalist><div id="cmpChips"></div>
+    <label class="sub" style="display:flex;gap:6px;align-items:center;margin:6px 0 8px"><input type="checkbox" id="cmpSkip"> Send only to the forwarded person(s), not to the person above</label>`}
+    <textarea id="cmpText" rows="9">${esc(msg)}</textarea></div>
+    <div class="cf"><button class="btn sec" onclick="closeCompose()">Cancel</button><button class="btn" id="cmpSend">Send</button></div></div>`;
+  document.body.appendChild(o);
+  o.addEventListener('click',e=>{ if(e.target===o) closeCompose(); });
+  const selAll=()=>Array.from(document.querySelectorAll('#cmpTo input:checked')).map(r=>+r.value);
+  const selIdx=()=>{ const a=selAll(); return a.length?a[0]:-1; };
+  const sync=()=>{ $('cmpExt').style.display=selAll().some(i=>list[i]&&!list[i].internal)?'block':'none';
+    document.querySelectorAll('#cmpTo .rc').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked)); };
+  $('cmpTo').onchange=sync; sync();
+  const extra=[], nums=[];
+  if(ch==='wa'){
+    const drawN=()=>{ $('cmpNChips').innerHTML=nums.map((e,i)=>'<span class="cx">'+esc(e)+'<b data-i="'+i+'">&times;</b></span>').join(''); $('cmpNChips').querySelectorAll('b').forEach(b=>b.onclick=()=>{nums.splice(+b.dataset.i,1);drawN()}); };
+    window._cmpAddN=()=>{ let v=($('cmpN').value||'').replace(/\D/g,''); if(v.length>10&&v.startsWith('91')) v=v.slice(-10); if(v.length!==10){ toast('Enter a 10-digit mobile number'); return false; } if(!nums.includes(v)) nums.push(v); $('cmpN').value=''; drawN(); return true; };
+    $('cmpNAdd').onclick=window._cmpAddN; $('cmpN').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); window._cmpAddN(); } });
+  }
+  if(ch!=='wa'){
+    const draw=()=>{ $('cmpChips').innerHTML=extra.map((e,i)=>'<span class="cx">'+esc(e)+'<b data-i="'+i+'">&times;</b></span>').join(''); $('cmpChips').querySelectorAll('b').forEach(b=>b.onclick=()=>{extra.splice(+b.dataset.i,1);draw()}); };
+    fetch('/api/people').then(r=>r.ok?r.json():[]).then(L=>{ window.PEOPLE=L; $('cmpPeople').innerHTML=L.filter(x=>ch!=='teams'||x.internal).map(x=>'<option value="'+esc(x.email)+'">'+esc(x.name)+'</option>').join(''); }).catch(()=>{});
+    const add=()=>{
+      const v=($('cmpX').value||'').trim().toLowerCase(); if(!v) return;
+      const P=window.PEOPLE||[]; let hit=P.find(x=>x.email.toLowerCase()===v)||P.find(x=>(x.name||'').toLowerCase()===v);
+      const em=hit?hit.email:(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)?v:'');
+      if(!em){ toast('Pick a person from the list or type a full e-mail'); return; }
+      if(ch==='teams'&&!(hit?hit.internal:false)){ toast('Teams works only for people inside the company'); return; }
+      if(!extra.includes(em)) extra.push(em); $('cmpX').value=''; draw();
+    };
+    window._cmpAdd=add; $('cmpAdd').onclick=add; $('cmpX').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } });
+  }
+  $('cmpSend').onclick=async()=>{
+    if(ch==='wa'&&$('cmpN')&&$('cmpN').value.trim()&&!window._cmpAddN()) return; const sel=selAll().map(i=>list[i]).filter(c=>c&&c.ok); const d=sel[0]; if(ch==='wa'&&!d&&!nums.length){ alert('Please tick at least one person, or add another mobile number.'); return; } const text=$('cmpText').value.trim(); if(!text){ toast('Message is empty'); return; }
+    if(ch!=='wa'&&$('cmpX')&&$('cmpX').value.trim()){ const before=extra.length; window._cmpAdd(); if($('cmpX').value.trim()||extra.length===before) return; }
+    if(ch!=='wa'&&!d&&!extra.length){ alert('Please tick at least one person, or add another person to forward to.'); return; }
+    if(ch==='wa'){ const all2=sel.map(c=>({role:c.role,mobile:c.mobile})).concat(nums.filter(n=>!sel.some(c=>c.mobile===n)).map(n=>({role:'other',mobile:n}))); const openOne=c=>{ logC(g.gc_no,'whatsapp',c.role||'driver',c.mobile); window.open('https://wa.me/91'+c.mobile+'?text='+encodeURIComponent(text),'_blank'); };
+      if(all2.length===1){ openOne(all2[0]); closeCompose(); return; }
+      /* browsers allow only one pop-up per click, so each person gets his own button */
+      const lbl=c=>{ const x=list.find(y=>y.mobile===c.mobile); return (x?x.label+' - '+(x.name||''):'Other number')+' ('+c.mobile+')'; };
+      const cb=document.querySelector('#cmp .cb'), cf=document.querySelector('#cmp .cf');
+      cb.innerHTML='<div class="sub" style="margin-bottom:8px">Your browser opens one WhatsApp window per click. Press each button; the message is already filled in.</div>'+all2.map((c,i)=>'<button type="button" class="btn sec" data-i="'+i+'" style="display:block;width:100%;text-align:left;margin:0 0 8px;padding:12px 14px">&#128172; Open WhatsApp: '+esc(lbl(c))+'</button>').join('');
+      cb.querySelectorAll('button').forEach(bt=>bt.onclick=()=>{ openOne(all2[+bt.dataset.i]); bt.classList.remove('sec'); bt.innerHTML='&#10003; Opened: '+esc(lbl(all2[+bt.dataset.i])); });
+      cf.innerHTML='<button class="btn" onclick="closeCompose()">Done</button>'; return; }
+    const b=$('cmpSend'); const more=sel.slice(1).map(c=>c.email).filter(Boolean); more.forEach(e=>{ if(!extra.includes(e)) extra.push(e); }); b.disabled=true; b.textContent='Sending...';
+    try{
+      const rr=await fetch('/api/gc/'+encodeURIComponent(g.gc_no)+'/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:ch,role:d?d.role:'none',extra:extra,skip_primary:!d||!!($('cmpSkip')&&$('cmpSkip').checked&&extra.length),subject:'GC '+g.gc_no+' - '+cat,text:text,link:g.tracking_link||'',by:(ME&&ME.name)||''})});
+      const dd=await rr.json().catch(()=>({})); if(!rr.ok) throw new Error(dd.detail||'Failed');
+      toast('✓ '+(ch==='mail'?'Mail':'Teams message')+' sent to '+(dd.to||'selected person')); closeCompose(); try{closeWheel()}catch(_){}
+    }catch(e){ b.disabled=false; b.textContent='Send'; toast(e.message||'Failed'); }
+  };
+}
+
+function srchMode(){ var q=document.getElementById('q'); document.body.classList.toggle('searching',!!(q&&q.value.trim())); }
+function mobSearch(){
+  var q=document.getElementById('q'); if(!q) return;
+  var d=q.closest('details'); if(d) d.open=true;
+  var go=function(){ var r=q.getBoundingClientRect(); window.scrollTo({top:Math.max(0,window.pageYOffset+r.top-90),behavior:'smooth'}); setTimeout(function(){ try{ q.focus(); q.select(); }catch(e){} },350); };
+  setTimeout(go,60);
+}
+function closeCompose(){ const o=document.getElementById('cmp'); if(o) o.remove(); }
+
+function downloadReached(){
+  const r=all.filter(g=>g.rn_cat&&(!rnstat||g.rn_cat===rnstat));
+  if(!r.length){toast('Nothing to download');return;}
+  const act={[RNC[0]]:'Vehicle near destination: confirm gate entry and enter Reached At Gate in Plum',[RNC[1]]:'Gate reached: follow up unloading and enter Unloaded On in Plum',[RNC[2]]:'Unloading done: end the trip in IntuTrack'};
+  const H=['Category','Action Needed','GC Control No','Vehicle No','Customer Name','From','To','Driver','Driver Phone','Backend Executive','Status As Per Plumbee','GC Status','IntuTrack Reached At','Days Since Reached','Plum Reached At Gate','Plum Unloading Placement','Plum Unloaded On','Ack Received On','SIM Status','IntuTrack Location'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  r.sort((a,b)=>RNC.indexOf(a.rn_cat)-RNC.indexOf(b.rn_cat)||(b.rn_days||0)-(a.rn_days||0));
+  const lines=[H.map(q).join(',')].concat(r.map(g=>[g.rn_cat,act[g.rn_cat],g.gc_no,g.vehicle_no,g.party,g.from_city,g.to_city,g.driver_name,g.driver_phone,g.backend_exec,g.trip_status,g.gc_status,when(g.intu_reached_at),g.rn_days,okd(g.vehicle_reached)?fd(g.vehicle_reached)+' '+(g.vehicle_reached_time||''):'',okd(g.unl_plcmnt)?g.unl_plcmnt+' '+(g.unl_plcmnt_time||''):'',okd(g.unloaded_on)?g.unloaded_on:'',okd(g.ack_received)?g.ack_received:'',g.intu_sim,g.intu_location].map(q).join(',')));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([String.fromCharCode(65279)+lines.join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+  a.download='reached_not_ended_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();a.remove();
+}
+function downloadCsv(){
+  const r=filtered();
+  if(!r.length){toast('Nothing to download');return;}
+  const H=['GC Control No','GC Date','Customer Name','Load Type','From','To','Vehicle No','Driver','Broker Name','Status As Per Plumbee','Billing Status','Ack Received On','Bill Value','Invoice No','SJV Number','Delay Days','Operation Incharge','Backend Executive','Sales Person'];
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const lines=[H.map(q).join(',')].concat(r.map(g=>[g.gc_no,g.gc_date,g.party,loadType(g),g.from_city,g.to_city,g.vehicle_no,g.driver_name,g.owner_name,g.trip_status,g.bill_view,g.ack_received,g.bill_value,g.invoice_no,g.sjv_no,g.delay,g.oper_incharge,g.backend_exec,g.sales_person].map(q).join(',')));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([String.fromCharCode(65279)+lines.join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+  a.download='gc_list_'+new Date().toISOString().slice(0,10)+'.csv';
+  document.body.appendChild(a);a.click();a.remove();
+}
+function show(){
+  renderStats();
+  const r=filtered(), part=r.slice(0,page*PAGE);
+  $('list').innerHTML=part.length?part.map(card).join(''):'<div class="empty">No GCs found</div>';
+  $('more').style.display=r.length>part.length?'block':'none';
+  $('kpis').innerHTML=`<div class="stat blue" onclick="kpiGo('all')"><b>${r.length}</b><span>Total No of Trips</span></div><div class=\"stat\" onclick=\"kpiGo('transit')\"><b>${r.filter(g=>g.trip_status==='In-Transit').length}</b><span>Trips In-Transit</span></div>${can('trk')?`<div class=\"stat red\" onclick=\"kpiGo('nolink')\"><b>${r.filter(g=>g.trip_status==='In-Transit'&&!g.tracking_link).length}</b><span>Not Added in IntuTrack</span></div>`:''}${can('bill')?`<div class="stat"><b>${inr(r.reduce((a,g)=>a+g.bill_num,0))}</b><span>Billing Value</span></div>`:''}`;
+  $('meta').textContent=`${r.length} trips shown` + ($('meta').dataset.sync?'  ·  '+$('meta').dataset.sync:'');
+}
+
+async function openGc(no){
+  cur=all.find(g=>g.gc_no===no); if(!cur) return;
+  const g=cur;
+  const kv=[['Customer Name',g.party],['Route',`${g.from_city} → ${g.to_city}`],['GC date',g.gc_date],['WO',g.wo_no],
+    ['Trip_Status',g.trip_status],['GC Status',g.gc_status],
+    ['Transit Days [Work Order]',num(g.transit_days)||''],['Delay Days [ERP]',g.delay>=BIG?'No date':g.delay],
+    ['Vehicle Reached At Gate',okd(g.vehicle_reached)?fd(g.vehicle_reached)+' '+(g.vehicle_reached_time||''):''],
+    ['Unloading Placement Date [ERP]',okd(g.unl_plcmnt)?g.unl_plcmnt+' '+(g.unl_plcmnt_time||''):''],
+    ['Unloaded On [ERP]',g.unloaded_on],['Ack Received On',g.ack_received],
+    ['Bill Value [ERP]',g.bill_num?inr(g.bill_num):''],
+    ['Load Type',loadType(g)],['Billing Status',g.bill_view==='Not Billable Yet'?'Not billable yet (Ack not received)':g.bill_view],['Invoice No',g.invoice_no],['SJV Number',g.sjv_no],
+    ['E-Way Bill [ERP]',g.ewb_erp.length?g.ewb_erp.join(', ')+(g.ewb_erp_date?'  ·  valid till '+fd(g.ewb_erp_date):''):''],
+    ['E-Way Bill Date [ERP]',g.ewb_date],
+    ['E-Way Bill [IntuTrack]',g.ewb_intu.map(x=>x.no+' · valid till '+fd(x.date)+(x.ext?' (extended '+x.ext+'x)':'')).join('   |   ')],
+    ['Trip Ended In IntuTrack',g.intu_end_time?ist(g.intu_end_time)+(g.intu_ended_by?'  ·  by '+g.intu_ended_by:''):''],
+    ['E-Way Bill Check',[g.trip_ended_erp_open?'Trip ended in IntuTrack - ERP not updated (no extension needed)':'',g.ewb_stale?'ERP date is '+g.ewb_diff+' day(s) behind IntuTrack':'',g.ewb_mismatch?'Number mismatch':'',g.ewb_multi?'Multiple E-way bills':'',g.ewb_nonic_on?'Not assigned to PBL: '+g.ewb_nonic_l.map(x=>x.n+' ('+x.src+(x.date?', expires '+fd(x.date):'')+')').join(', '):''].filter(Boolean).join(', ')],
+    ['Earliest E-Way Expiry',g.ewb_exp?fd(g.ewb_exp)+(g.ewb_days<0?' (expired '+(-g.ewb_days)+' d ago)':g.ewb_days===0?' (expires today)':' ('+g.ewb_days+' d left)'):''],
+    ['Status As Per IntuTrack',g.intu_status],['SIM Status',g.intu_last_ping?(g.intu_sim+(g.intu_operator?' ('+g.intu_operator+')':'')):''],
+    ['Last Track [IntuTrack]',ist(g.intu_last_ping)],['Last Known Location',g.intu_location],
+    ['Distance Remaining (km)',g.intu_dist_km],['ETA [IntuTrack]',ist(g.intu_eta)],
+    ['Reached Destination [IntuTrack]',g.intu_reached_at?ist(g.intu_reached_at):''],
+    ['Vehicle',g.vehicle_no],['Driver',`${g.driver_name||''} ${g.driver_phone||''}`],['Broker Name',`${g.owner_name||''} ${g.owner_phone||''}`],
+    ['Vehicle Owner',g.vehicle_owner],['Traffic In-Charge',[g.oper_incharge,g.unload_incharge].filter((v,i,a)=>v&&a.indexOf(v)===i).join(' / ')],
+    ['Sales Person',g.sales_person],['Backend Executive',g.backend_exec],
+    ['Loading Contact',[g.cus_load_name,g.cus_load_mobile].filter(Boolean).join(' · ')],
+    ['Unloading Contact',[g.cus_unl_name,g.cus_unl_mobile].filter(Boolean).join(' · ')],
+    ['Vehicle Owner Mobile',g.owner_mobile],
+    ['Freight',g.freight_amt],['Material',g.material],['Hold Remarks',g.hold_remarks],['Thread Remarks [ERP]',g.thread_remarks]]
+    .filter(([,v])=>v!==''&&v!=null&&String(v).trim()&&v!=='00-00-0000');
+  $('panel').innerHTML=`
+    <div class="row"><h2>GC ${esc(g.gc_no)}</h2><button class="btn sec" onclick="closeSheet()">✕</button></div>
+    <div class="kv">${kv.map(([k,v])=>`<div>${k}</div><div>${esc(v)}</div>`).join('')}</div>
+    <div class="acts">
+      ${tel(g.driver_phone)?`<a class="call" href="tel:${tel(g.driver_phone)}" onclick="logC('${esc(g.gc_no)}','call','driver','${tel(g.driver_phone)}')">📞 Driver</a>`:''}
+      ${tel(g.owner_phone)?`<a href="tel:${tel(g.owner_phone)}" onclick="logC('${esc(g.gc_no)}','call','broker','${tel(g.owner_phone)}')">📞 Owner</a>`:''}
+      ${g.tracking_link?`<a href="${esc(g.tracking_link)}" target="_blank" rel="noopener">📍 Track</a>`:''}
+      ${tel(g.driver_phone)?`<a href="https://wa.me/91${tel(g.driver_phone).slice(-10)}" target="_blank" onclick="logC('${esc(g.gc_no)}','whatsapp','driver','${tel(g.driver_phone)}')">WhatsApp</a>`:''}
+    </div>
+    <h3 style="margin:16px 0 6px;font-size:15px">Follow-up note</h3>
+    <div class="quick">${['Driver not picking up','POD sent by courier','POD pending','Spoke to owner','Call tomorrow']
+      .map(t=>`<button onclick="$('nt').value=this.textContent">${t}</button>`).join('')}</div>
+    <textarea id="nt" placeholder="Write what was discussed..."></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn" onclick="saveNote()">Save note</button>
+      <select id="dt" style="padding:8px;border:1px solid #ccc;border-radius:8px"><option>POD</option><option>LR Copy</option><option>E-way Bill</option><option>Unloading Photo</option><option>Other</option></select>
+      <label class="btn sec" style="cursor:pointer">📷 Upload
+        <input type="file" accept="image/*,application/pdf" capture="environment" hidden onchange="uploadPod(this)"></label>
+      <button class="btn sec" onclick="requestDocs('${esc(g.gc_no)}')">📲 Request docs from driver</button>
+    </div>
+    <div class="dz" id="dz">⬇ Drop files here (from WhatsApp Desktop) or paste with Ctrl+V to attach to this GC</div>
+    <h3 style="margin:16px 0 6px;font-size:15px">Documents</h3>
+    <div class="hist" id="docs">Loading...</div>
+    <h3 style="margin:16px 0 6px;font-size:15px">Contact history</h3>
+    <div class="hist" id="clog">Loading...</div>
+    <div class="hist" id="hist">Loading...</div>`;
+  $('sheet').classList.add('open');
+  const dz=$('dz'); if(dz){ dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')}; dz.ondragleave=()=>dz.classList.remove('on');
+    dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');attachFiles(no,[...e.dataTransfer.files],$('dt').value)}; }
+  try{
+    const ds=await api(`/api/gc/${encodeURIComponent(no)}/docs`);
+    $('docs').innerHTML=ds.length?ds.map(d=>`<div><a href="/api/pod/${encodeURIComponent(d.file)}" target="_blank">📎 ${esc(d.doc_type)}</a><i>${d.uploaded_by==='driver'?'Driver (link)':esc(d.uploaded_by)} · ${when(d.uploaded_at)} · ${d.plum_sent?'<span style="color:#1b7a3a;font-weight:700">&#10003; in Plum</span>':'<a href="#" style="color:var(--brand);font-weight:700" data-id="'+d.id+'" onclick="sendDocPlum(this);return false">Send to Plum</a>'}</i></div>`).join(''):'<span class="sub">No documents yet</span>';
+  }catch(e){ if($('docs')) $('docs').textContent=e.message }
+  try{
+    const cl=await api(`/api/gc/${encodeURIComponent(no)}/contact-log`);
+    $('clog').innerHTML=cl.length?cl.map(c=>`<div><b>${esc(CHL[c.channel]||c.channel)}</b> &rarr; ${esc(c.target)}${c.phone?' ('+esc(c.phone)+')':''}<i>${esc(c.by_user)} · ${when(c.at)}${c.source?' · from: '+esc(c.source):''}</i></div>`).join(''):'<span class="sub">No call / message recorded yet</span>';
+  }catch(e){ if($('clog')) $('clog').textContent=e.message }
+  try{
+    const ns=await api(`/api/gc/${encodeURIComponent(no)}/notes`);
+    $('hist').innerHTML=ns.length?ns.map(n=>`<div>${esc(n.note)}<i>${esc(n.by_user)} · ${when(n.created_at)}</i></div>`).join('')
+      :'<span class="sub">No notes yet</span>';
+  }catch(e){$('hist').textContent=e.message}
+}
+
+async function sendDocPlum(el){
+  const no=cur&&cur.gc_no; if(!no) return; el.textContent='Sending...';
+  try{ await api('/api/gc/'+encodeURIComponent(no)+'/docs/'+el.dataset.id+'/plum',{method:'POST'}); el.outerHTML='<span style="color:#1b7a3a;font-weight:700">&#10003; in Plum</span>'; toast('Attached to GC '+no+' in Plum'); }
+  catch(e){ el.textContent='Send to Plum'; toast(e.message||'Failed'); }
+}
+function closeSheet(){$('sheet').classList.remove('open');cur=null;qaSel=null}
+
+async function saveNote(){
+  const text=$('nt').value.trim(); if(!text){toast('Enter a note');return}
+  try{
+    await api(`/api/gc/${encodeURIComponent(cur.gc_no)}/note`,{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({note:text})});
+    toast('Note saved'); const no=cur.gc_no; await load(); openGc(no);
+  }catch(e){toast(e.message)}
+}
+let qaSel=null, lastNew=-1;
+async function attachFiles(no,files,type){
+  files=files.filter(f=>f&&f.size);
+  if(!files.length){toast('No file found');return;}
+  let ok=0;
+  for(const f of files){
+    const fd=new FormData(); fd.append('file',f,f.name||'pasted.png'); fd.append('doc_type',type||'POD');
+    toast(`Uploading ${ok+1}/${files.length}...`);
+    try{ await api(`/api/gc/${encodeURIComponent(no)}/pod`,{method:'POST',body:fd}); ok++; }catch(e){ toast(e.message); }
+  }
+  if(ok){ toast(`${ok} file(s) attached to GC ${no}`); await load(); if(cur&&cur.gc_no===no) openGc(no); else if($('qres')) renderQa(); }
+}
+function openAttach(){
+  cur=null;
+  $('panel').innerHTML=`<div class="row"><h2>Attach documents</h2><button class="btn sec" onclick="closeSheet()">✕</button></div>
+    <div class="sub" style="margin:4px 0 8px">Paste the phone number from WhatsApp (or a GC / vehicle number). Click the GC, then drop files, paste (Ctrl+V) or choose files.</div>
+    <input id="qph" placeholder="Phone number / GC no / vehicle" oninput="renderQa()" style="width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px">
+    <div style="margin-top:8px">Document type <select id="qdt" style="padding:7px;border:1px solid #ccc;border-radius:8px"><option>POD</option><option>LR Copy</option><option>E-way Bill</option><option>Unloading Photo</option><option>Other</option></select></div>
+    <div id="qres"></div>`;
+  $('sheet').classList.add('open'); qaSel=null; renderQa(); $('qph').focus();
+}
+function renderQa(){
+  const q=($('qph').value||'').trim().toLowerCase(), qd=q.replace(/\D/g,'');
+  if(!q){ $('qres').innerHTML='<div class="sub" style="margin-top:10px">Type to search.</div>'; return; }
+  let r=all.filter(g=>{
+    if(qd.length>=5) return [g.driver_phone,g.owner_phone,g.owner_mobile,g.cus_load_mobile,g.cus_unl_mobile].some(p=>String(p||'').replace(/\D/g,'').includes(qd));
+    return [g.gc_no,g.vehicle_no,g.party,g.driver_name].some(x=>String(x||'').toLowerCase().includes(q));
+  });
+  r.sort((a,b)=>(a.trip_status==='Bill Completed')-(b.trip_status==='Bill Completed')||(b.days||0)-(a.days||0));
+  const rows=r.slice(0,10);
+  $('qres').innerHTML=rows.length?rows.map(g=>`<div class="qrow ${qaSel===g.gc_no?'qsel':''}" data-no="${esc(g.gc_no)}"
+      onclick="qaSel='${esc(g.gc_no)}';renderQa()" ondragover="event.preventDefault()"
+      ondrop="event.preventDefault();attachFiles('${esc(g.gc_no)}',[...event.dataTransfer.files],$('qdt').value)">
+      <b>GC ${esc(g.gc_no)}</b> · ${esc(g.vehicle_no)} · <span class="tag">${esc(g.trip_status)}</span><br>
+      ${esc(g.party)}<br><span class="sub">${esc(g.from_city)} → ${esc(g.to_city)} · ${esc(g.driver_name)} ${g.docs_n?'· 📎 '+g.docs_n+' doc(s)':''}</span>
+      ${qaSel===g.gc_no?`<div style="margin-top:7px"><label class="btn sec" style="cursor:pointer">📷 Choose files<input type="file" accept="image/*,application/pdf" multiple hidden onchange="attachFiles('${esc(g.gc_no)}',[...this.files],$('qdt').value)"></label>
+        <span class="sub"> or drop / paste (Ctrl+V) here</span></div>`:''}
+    </div>`).join('')+(r.length>10?`<div class="sub" style="margin-top:6px">${r.length-10} more, type more digits to narrow.</div>`:'')
+    :'<div class="sub" style="margin-top:10px">No matching GC.</div>';
+}
+document.addEventListener('paste',e=>{
+  const fs=[...((e.clipboardData&&e.clipboardData.files)||[])]; if(!fs.length) return;
+  const no=qaSel||(cur&&cur.gc_no); if(!no) return;
+  e.preventDefault(); attachFiles(no,fs,($('qdt')||$('dt')||{value:'POD'}).value);
+});
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(),g=c.createGain();o.connect(g);g.connect(c.destination);o.frequency.value=880;g.gain.value=.08;o.start();setTimeout(()=>{o.stop();c.close()},250)}catch(_){}}
+async function pollDocs(){
+  try{
+    const d=await api('/api/docs/new'+(scopeAll?'?scope=all':''));
+    const b=$('newdocs');
+    b.style.display=d.count?'':'none';
+    b.textContent=d.count?`🆕 ${d.count} new document(s) received · click to view`:'';
+    if(lastNew>=0 && d.count>lastNew){
+      const n=d.count-lastNew; toast(`🆕 ${n} new document(s) received`); beep();
+      try{ if('Notification' in window && Notification.permission==='granted') new Notification('GC Follow-up',{body:`${n} new document(s) received`}); }catch(_){}
+      load();
+    }
+    lastNew=d.count;
+  }catch(_){}
+}
+setInterval(pollDocs,60000); setTimeout(pollDocs,4000);
+async function requestDocs(no){
+  try{ if('Notification' in window && Notification.permission==='default') Notification.requestPermission(); }catch(_){}
+  const g=all.find(x=>x.gc_no===no); if(!g) return;
+  try{
+    const r=await api(`/api/gc/${encodeURIComponent(no)}/uplink`,{method:'POST'});
+    if(r.is_local && !confirm('You opened the app as "localhost", so the driver cannot open this link.\nOpen the app using the PC IP address (or the public address) and try again.\n\nContinue anyway?')) return;
+    const msg=`*P.B.L. TRANSPORT*
+GC ${no} · ${g.vehicle_no}
+Please upload POD / LR copy / photos.
+
+*>>> CLICK THIS LINK <<<*
+${r.url}
+
+(Valid ${r.days} days)`;
+    try{await navigator.clipboard.writeText(r.url)}catch(_){}
+    const p=tel(g.driver_phone).slice(-10);
+    if(p.length===10){ window.open(`https://wa.me/91${p}?text=${encodeURIComponent(msg)}`,'_blank'); toast('WhatsApp opened (link also copied)'); }
+    else toast('Driver phone missing. Link copied: '+r.url);
+  }catch(e){toast(e.message)}
+}
+async function uploadPod(inp){
+  if(!inp.files[0]) return;
+  const fd=new FormData(); fd.append('file',inp.files[0]); fd.append('doc_type',$('dt')?$('dt').value:'POD');
+  toast('Uploading...');
+  try{
+    await api(`/api/gc/${encodeURIComponent(cur.gc_no)}/pod`,{method:'POST',body:fd});
+    toast('Document uploaded'); const no=cur.gc_no; await load(); openGc(no);
+  }catch(e){toast(e.message)}
+}
+let syncing=false;
+async function syncNow(){
+  if(syncing){ toast('Refresh already in progress...'); return; }
+  syncing=true; const b=$('syncBtn'); if(b){ b.disabled=true; b.textContent='⟳ Refreshing...'; }
+  const done=()=>{ syncing=false; if(b){ b.disabled=false; b.textContent='⟳ Refresh Now'; } };
+  try{
+    const before=lastAt;
+    await api('/api/sync',{method:'POST'});
+    toast('Refreshing data from ERP and IntuTrack... please wait 1-2 minutes');
+    const t0=Date.now();
+    while(Date.now()-t0<8*60000){
+      await new Promise(r=>setTimeout(r,4000));
+      let s; try{ s=await api('/api/stats'); }catch(_){ continue; }
+      const ls=s.last_sync||{};
+      showStats(s);
+      if(!ls.running && ls.at!==before){ await load(); toast(ls.error?('Refresh failed: '+ls.error):'Data refreshed'); done(); return; }
+    }
+    toast('Refresh is taking longer than usual, it will update by itself when done');
+  }catch(e){ toast(e.message); }
+  done();
+}
+async function logout(){await fetch('/api/logout',{method:'POST'});location.href='/login'}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePicker();closeSheet()}});
+
+if(window.innerWidth>=700) $('filters').open=true;
+api('/api/me').then(m=>{ME=m;$('who').textContent=m.name;applyMe()}).catch(()=>{});
+load(); setInterval(()=>{if(!cur)load()},5*60*1000);
+</script>
+<script>
+/* ---- follow-up contact log: who called / messaged the driver ---- */
+const CHL={call:'Called',whatsapp:'WhatsApp',docs:'Docs link sent',mail:'Mail',teams:'Teams'};
+function ctxLabel(){
+  const P=[]; try{
+    const fs=$('fs')&&$('fs').value; if(fs) P.push('Status: '+fs);
+    const DL={pend:'Docs Requested - Pending',over:'Pending More Than 3 Hours',recv:'Docs Received',new:'New Docs (Not Opened Yet)'};
+    if(dstat) P.push('Docs: '+(DL[dstat]||dstat));
+    if(bstat) P.push('Billing: '+bstat);
+    if(ltstat) P.push('Bill pending: '+ltstat);
+    if(ewstat) P.push('E-way expiry: '+ewstat);
+    const CL={stale:'ERP Date Differs',multi:'Multiple E-Way Bills',mismatch:'Number Mismatch',ended:'Trip Ended in IntuTrack, ERP Open'};
+    if(ewchk) P.push('E-way review: '+(CL[ewchk]||ewchk));
+    if(nstat&&NICB[nstat]) P.push('E-way not assigned to PBL: '+NICB[nstat][0]);
+    if(istat) P.push('IntuTrack: '+istat);
+    if(sstat) P.push('SIM: '+sstat);
+    if(rnstat) P.push('Reached not ended: '+rnstat);
+    if(bucket) P.push('Delay: '+bucket);
+    const q=$('q')&&$('q').value.trim(); if(q) P.push('Search: '+q.slice(0,30));
+  }catch(_){}
+  return (P.length?P.join(' + '):'All GCs list').replace(/[^ -~]/g,'');
+}
+(function(){ const f=window.fetch; window.fetch=function(u,o){
+  try{ if(o&&String(o.method||'').toUpperCase()==='POST'&&String(u).indexOf('/api/gc/')===0&&!(o.body instanceof FormData)){ o.headers=Object.assign({},o.headers||{},{'X-Card':encodeURIComponent(ctxLabel())}); } }catch(_){}
+  return f.apply(this,arguments); }; })();
+function logC(no,ch,target,phone){
+  try{
+    fetch('/api/gc/'+encodeURIComponent(no)+'/contact',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({channel:ch,target:target||'driver',phone:phone||''})});
+    if((target||'driver')==='driver'){ const g=all.find(x=>x.gc_no===no);
+      if(g){ g.last_dc=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,19)+'|'+((ME&&ME.username)||'you')+'|'+ch; try{ show() }catch(_){} } }
+  }catch(_){}
+}
+function ago(at){ const m=Math.max(0,Math.round((Date.now()-new Date(at).getTime())/60000)); return m<60?m+' min':m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' d'; }
+function dcTag(g){
+  if(!tel(g.driver_phone)) return '';
+  if(!g.last_dc) return g.trip_status==='In-Transit'?'<div class="sub" style="margin-top:6px;color:#b32424">&#9888; Driver not contacted yet</div>':'';
+  const p=g.last_dc.split('|');
+  return '<div class="sub" style="margin-top:6px">&#128222; Driver: <b>'+esc(CHL[p[2]]||p[2])+'</b> '+ago(p[0])+' ago &middot; '+esc(p[1])+'</div>';
+}
+function gotoGc(no){ const a=document.getElementById('act'); if(a) a.remove(); openGc(no); }
+
+
+/* ---- shared helpers for the two reports: From - To dates and CSV download ---- */
+function rangeBox(fn,from,to,TD){
+  const st='padding:7px;border:1px solid var(--line);border-radius:10px';
+  return '<span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-left:4px"><span class="sub">From</span><input type="date" id="rgF" value="'+(from||'')+'" max="'+TD+'" style="'+st+'"><span class="sub">To</span><input type="date" id="rgT" value="'+(to||from||'')+'" max="'+TD+'" style="'+st+'"><button class="btn" style="padding:8px 14px" onclick="var f=document.getElementById(\'rgF\').value,t=document.getElementById(\'rgT\').value||document.getElementById(\'rgF\').value;if(!f){toast(\'Pick the From date\');return}'+fn+'(1,f,t)">Show</button></span>';
+}
+function csvDl(name,H,rows){
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+[H].concat(rows).map(r=>r.map(q).join(',')).join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+  a.download=name; a.click();
+}
+function dlDocsReq(){ const d=window._RP_ACT; if(!d) return; csvDl('docs_asked_from_drivers.csv',['Asked on','By','GC','Vehicle','Driver','Driver phone','Customer','Files received','In Plum'],(d.docs_req||[]).map(r=>[(r.at||'').replace('T',' ').slice(0,16),r.by_user,r.gc_no,r.vehicle_no||'',r.driver_name||'',r.driver_phone||'',r.party||'',r.received,r.in_plum])); }
+function dlActivity(){ const d=window._RP_ACT; if(!d) return; csvDl('followup_activity.csv',['When','Person','Action','To','GC','Vehicle','From card'],d.recent.map(r=>[r.at,r.by_user,CHL[r.channel]||r.channel,r.target,r.gc_no,r.vehicle_no||'',r.source||''])); }
+function dlMail(){ const d=window._RP_MAIL; if(!d) return; csvDl('alerts_sent.csv',['When','Sent by','Type','To (name)','To (e-mail)','Channel','GC numbers','Subject','Message','Status','Error'],d.recent.map(r=>[(r.at||'').replace('T',' ').slice(0,16).replace(/^(\d{4})-(\d\d)-(\d\d)/,'$3-$2-$1'),r.by_user||'',r.source==='auto'?'Automatic':'Manual',r.to_name||'',r.to_addr,r.channel==='teams'?'Teams':'E-mail',r.gc_no||'',r.subject,r.body||'',r.ok?'Sent':'Failed',r.error||''])); }
+/* ---- report: e-mails / Teams messages sent by the app ---- */
+async function openMailReport(days,date,to){
+  days=days||1; const o=document.getElementById('mrep')||document.createElement('div'); o.id='mrep';
+  o.style.cssText='position:fixed;inset:0;z-index:350;background:rgba(30,25,45,.5);display:flex;align-items:center;justify-content:center;padding:12px';
+  o.innerHTML='<div class="cbox" style="background:#fff;border-radius:16px;padding:16px;width:min(96vw,820px);max-height:90vh;overflow:auto"><div class="row"><h3 style="margin:0">Alerts sent</h3><button class="btn sec" data-x="1">&#10005;</button></div><div class="sub" style="margin:8px 0">Loading...</div></div>';
+  document.body.appendChild(o); o.querySelector('[data-x]').onclick=()=>o.remove(); o.onclick=ev=>{ if(ev.target===o) o.remove(); };
+  try{
+    const TD=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const YD=new Date(Date.now()-86400000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const d=await api('/api/mail-report?days='+days+(date?'&date='+date:'')+(date&&to?'&date_to='+to:'')); window._RP_MAIL=d;
+    const T=(h,rows)=>'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px;min-width:560px"><tr>'+h.map(x=>'<th style="text-align:left;padding:6px;border-bottom:2px solid var(--brand);color:var(--brand)">'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td style="padding:6px;border-bottom:1px solid #eee">'+x+'</td>').join('')+'</tr>').join('')+'</table></div>';
+    const ok='<span style="color:#1b7a3a;font-weight:700">',bad='<span style="color:#b32424;font-weight:700">';
+    const per=d.per_user.length?T(['Person','E-mail','Teams','Auto','Manual','Last sent'],d.per_user.map(u=>[esc(u.name||'-')+'<div class="sub">'+esc(u.email)+'</div>',ok+u.mail_ok+'</span>'+(u.mail_fail?' / '+bad+u.mail_fail+' failed</span>':''),ok+u.teams_ok+'</span>'+(u.teams_fail?' / '+bad+u.teams_fail+' failed</span>':''),u.auto,u.manual,esc(when(u.last))])):'<div class="sub" style="margin-top:8px">Nothing was sent in this period.</div>';
+    const fl=d.failed.length?'<h4 style="margin:16px 0 0;color:#b32424">Failed</h4>'+T(['When','To','Channel','Reason'],d.failed.map(r=>[esc(when(r.at)),esc(r.to_addr),esc(r.channel),esc(r.error)])):'';
+    const gl=v=>(v||'').split(',').map(x=>x.trim()).filter(Boolean);
+    const rc=d.recent.length?'<h4 style="margin:16px 0 0">Who sent what to whom <button class="btn sec" style="padding:3px 10px;font-size:12px" onclick="dlMail()">&#11015; Download</button></h4>'+T(['When','Sent by','To','Channel','GC','Message'],d.recent.map(r=>{ const g=gl(r.gc_no); return [esc(when(r.at)),esc(r.by_user||'-')+'<div class="sub">'+(r.source==='auto'?'Automatic':'Manual')+'</div>',esc(r.to_name||'-')+'<div class="sub">'+esc(r.to_addr)+'</div>',esc(r.channel==='teams'?'Teams':'E-mail'),g.length?(g.length>3?esc(g.slice(0,3).join(', '))+' +'+(g.length-3):esc(g.join(', '))):'-',(r.ok?'':'&#10060; ')+'<b>'+esc(r.subject)+'</b>'+(r.body?'<details><summary class="sub" style="cursor:pointer">view message</summary><div class="sub" style="white-space:pre-wrap;margin-top:4px">'+esc(r.body)+'</div></details>':'')]; })):'';
+    const snd=d.per_sender&&d.per_sender.length?'<h4 style="margin:16px 0 0">Sent by (who used the app)</h4>'+T(['Sender','Sent','Failed','Last'],d.per_sender.map(u=>[esc(u.by_user),u.sent,u.failed?'<span style="color:#b32424;font-weight:700">'+u.failed+'</span>':0,esc(when(u.last))])):'';
+    o.firstChild.innerHTML='<div class="row"><h3 style="margin:0">Alerts sent</h3><button class="btn sec" data-x="1">&#10005;</button></div>'
+     +'<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><button class="btn'+(!date&&days===1?'':' sec')+'" onclick="openMailReport(1)">Today</button><button class="btn'+(date===YD&&!to?'':' sec')+'" data-d="'+YD+'" onclick="openMailReport(1,this.dataset.d)">Yesterday</button><button class="btn'+(!date&&days===7?'':' sec')+'" onclick="openMailReport(7)">7 days</button><button class="btn'+(!date&&days===30?'':' sec')+'" onclick="openMailReport(30)">30 days</button>'+rangeBox('openMailReport',date,to,TD,YD)+'</div>'
+     +'<div style="display:flex;gap:10px;flex-wrap:wrap;margin:6px 0"><div class="sub"><b style="font-size:20px;color:#1b7a3a">'+d.total.sent+'</b> sent</div><div class="sub"><b style="font-size:20px;color:#b32424">'+d.total.failed+'</b> failed</div><div class="sub"><b style="font-size:20px">'+d.total.auto+'</b> automatic</div><div class="sub"><b style="font-size:20px">'+d.total.people+'</b> people</div></div>'
+     +'<div class="sub">"Sent" means Microsoft 365 accepted the message for that person. Whether the person opened or read it cannot be known; a failed delivery would show here as Failed.</div>'+snd+per+fl+rc;
+    o.querySelector('[data-x]').onclick=()=>o.remove();
+  }catch(e){ o.firstChild.lastChild.textContent=e.message; }
+}
+async function openActivity(days,date,to){
+  days=days||1; const o=document.getElementById('act')||document.createElement('div'); o.id='act';
+  o.style.cssText='position:fixed;inset:0;z-index:350;background:rgba(30,25,45,.5);display:flex;align-items:center;justify-content:center;padding:12px';
+  o.innerHTML='<div class="cbox" style="background:#fff;border-radius:16px;padding:16px;width:min(96vw,760px);max-height:90vh;overflow:auto"><div class="row"><h3 style="margin:0">Follow-up activity</h3><button class="btn sec" onclick="document.getElementById(\'act\').remove()">&#10005;</button></div><div class="sub" style="margin:6px 0">Loading...</div></div>';
+  document.body.appendChild(o);
+  try{
+    const YD=new Date(Date.now()-86400000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10), TD=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const d=await api('/api/activity?days='+days+(date?'&date='+date:'')+(date&&to?'&date_to='+to:'')); window._RP_ACT=d;
+    const T=(h,rows)=>'<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px"><tr>'+h.map(x=>'<th style="text-align:left;padding:6px;border-bottom:2px solid var(--brand);color:var(--brand)">'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td style="padding:6px;border-bottom:1px solid #eee">'+x+'</td>').join('')+'</tr>').join('')+'</table>';
+    const per=d.per_user.length?T(['Person','Calls','WhatsApp','Docs link','Mail','Teams','GCs','Last action'],d.per_user.map(u=>[esc(u.by_user),u.calls||0,u.wa||0,u.docs||0,u.mails||0,u.teams||0,u.gcs,esc(when(u.last_at))])):'<div class="sub">No follow-up recorded yet.</div>';
+    const dq=d.docs_req||[];
+    const dreq=dq.length?'<h4 style="margin:16px 0 0">Unloading documents asked from drivers ('+dq.length+') <button class="btn sec" style="padding:3px 10px;font-size:12px" onclick="dlDocsReq()">&#11015; Download</button></h4>'+T(['Asked on','By','GC','Vehicle','Driver','Customer','Received','In Plum'],dq.map(r=>[esc(when(r.at)),esc(r.by_user),'<a href="#" style="color:var(--brand);font-weight:600" data-gc="'+esc(r.gc_no)+'" onclick="gotoGc(this.dataset.gc);return false">'+esc(r.gc_no)+'</a>',esc(r.vehicle_no||''),esc((r.driver_name||'')+' '+(r.driver_phone||'')),esc(r.party||''),r.received?'<b style="color:#1b7a3a">'+r.received+' file(s)</b>':'<span style="color:#b32424">Not yet</span>',r.in_plum?'<b style="color:#1b7a3a">&#10003; '+r.in_plum+'</b>':(r.received?'<span style="color:#b32424">No</span>':'-')])):'<h4 style="margin:16px 0 0">Unloading documents asked from drivers</h4><div class="sub">No document link was sent in this period.</div>';
+    const rec=d.recent.length?T(['When','Person','Action','To','GC','Vehicle','From card'],d.recent.map(r=>[esc(when(r.at)),esc(r.by_user),esc(CHL[r.channel]||r.channel),esc(r.target),'<a href="#" style="color:var(--brand);font-weight:600" data-gc="'+esc(r.gc_no)+'" onclick="gotoGc(this.dataset.gc);return false">'+esc(r.gc_no)+'</a>',esc(r.vehicle_no||''),esc(r.source||'-')])):'';
+    o.firstChild.innerHTML='<div class="row"><h3 style="margin:0">Follow-up activity</h3><button class="btn sec" onclick="document.getElementById(\'act\').remove()">&#10005;</button></div>'
+      +'<div style="margin:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+'<button class="btn'+(!date&&days===1?'':' sec')+'" onclick="openActivity(1)">Today</button>'+'<button class="btn'+(date===YD&&!to?'':' sec')+'" data-d="'+YD+'" onclick="openActivity(1,this.dataset.d)">Yesterday</button>'+'<button class="btn'+(!date&&days===7?'':' sec')+'" onclick="openActivity(7)">7 days</button>'+'<button class="btn'+(!date&&days===30?'':' sec')+'" onclick="openActivity(30)">30 days</button>'+rangeBox('openActivity',date,to,TD,YD)+'</div>'
+      +'<div class="sub">Recorded when staff press Call, WhatsApp, Docs, Mail or Teams in this app. It shows the attempt; it cannot confirm that the call was answered.</div>'
+      +per+dreq+'<h4 style="margin:16px 0 0">Latest actions <button class="btn sec" style="padding:3px 10px;font-size:12px" onclick="dlActivity()">&#11015; Download</button></h4>'+rec;
+  }catch(e){ o.firstChild.lastChild.textContent=e.message; }
+  o.onclick=ev=>{ if(ev.target===o) o.remove(); };
+}
+/* ---- GCs of employees who are Inactive in Plum (bill not completed) ---- */
+let INACT={at:0,data:null};
+async function loadInactive(force){
+  if(!ME||ME.role!=='admin') return;
+  const sec=document.getElementById('inactsec'), box=document.getElementById('inactbox'); if(!sec||!box) return;
+  if(!force&&INACT.data&&Date.now()-INACT.at<60000){ return; }
+  try{
+    const d=await api('/api/inactive-owners'); INACT={at:Date.now(),data:d};
+    const rows=d.rows; sec.style.display=''; box.style.display='';
+    if(!rows.length){ box.innerHTML='<div class="sub" style="padding:8px 4px">No GC is waiting with an inactive employee.</div>'; return; }
+    const th='style="padding:8px 7px;text-align:center;border-bottom:2px solid var(--brand);color:var(--brand);font-size:12px;white-space:normal"';
+    const cell=(r,k,v)=>v?'<td style="padding:8px 7px;text-align:center;border-bottom:1px solid #eee"><a href="#" style="color:var(--brand);font-weight:700" data-n="'+esc(r.name)+'" data-k="'+k+'" onclick="inactOpen(this.dataset.n,this.dataset.k);return false">'+v+'</a></td>':'<td style="padding:8px 7px;text-align:center;border-bottom:1px solid #eee;color:#bbb">0</td>';
+    const tot={}; d.stages.forEach(s=>tot[s[0]]=0); tot.total=0; tot.une=0;
+    const body=rows.map(r=>{
+      d.stages.forEach(s=>tot[s[0]]+=r[s[0]]||0); tot.total+=r.total; tot.une+=r.unl_not_ended;
+      return '<tr><td style="padding:8px 7px;border-bottom:1px solid #eee;font-weight:600">'+esc(r.name)+'</td>'
+        +d.stages.map(s=>cell(r,s[0],r[s[0]])).join('')
+        +cell(r,'unl_not_ended',r.unl_not_ended)
+        +'<td style="padding:8px 7px;text-align:center;border-bottom:1px solid #eee;font-weight:700">'+r.total+'</td>'
+        +'<td style="padding:8px 7px;border-bottom:1px solid #eee;font-size:13px">'+(r.now_with?'<b>'+esc(r.now_with)+'</b> <a href="#" data-n="'+esc(r.name)+'" onclick="inactAssign(this.dataset.n,\'\');return false" style="color:#b32424;font-size:12px">undo</a>':'<span style="color:#b32424">Nobody yet</span>')+'</td>'
+        +'<td style="padding:8px 7px;border-bottom:1px solid #eee;text-align:center"><button class="btn sec" style="padding:5px 10px;font-size:12px" data-n="'+esc(r.name)+'" onclick="inactAssign(this.dataset.n)">'+(r.now_with?'Change':'Assign')+'</button></td></tr>';
+    }).join('');
+    box.innerHTML='<div class="sub" style="margin:0 0 8px">People who are <b>Inactive in Plum</b> but still own GCs that are not Bill Completed. Click a number to see the GCs. <b>Assign</b> gives their GCs to another Operation Incharge in this app (Plum is not changed). Unloaded-but-trip-not-ended is part of the other columns.</div>'
+      +'<div style="overflow-x:auto;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:6px"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:860px"><tr><th '+th.replace('text-align:center','text-align:left')+'>Employee (Inactive)</th>'
+      +d.stages.map(s=>'<th '+th+'>'+esc(s[1])+'</th>').join('')+'<th '+th+'>Unloaded, trip not ended</th><th '+th+'>Total</th><th '+th+'>Followed now by</th><th '+th+'></th></tr>'
+      +body+'<tr style="background:#faf7f7;font-weight:700"><td style="padding:8px 7px">Total</td>'+d.stages.map(s=>'<td style="text-align:center;padding:8px 7px">'+tot[s[0]]+'</td>').join('')+'<td style="text-align:center;padding:8px 7px">'+tot.une+'</td><td style="text-align:center;padding:8px 7px">'+tot.total+'</td><td></td><td></td></tr></table></div>'
+      +'<div style="margin:8px 0 0"><button class="btn sec" onclick="inactCsv()">&#11015; Download this table</button></div>';
+  }catch(e){ box.innerHTML='<div class="sub">'+esc(e.message)+'</div>'; }
+}
+async function inactOpen(name,stage){
+  const o=document.createElement('div'); o.id='inactm';
+  o.style.cssText='position:fixed;inset:0;z-index:350;background:rgba(30,25,45,.5);display:flex;align-items:center;justify-content:center;padding:12px';
+  o.innerHTML='<div style="background:#fff;border-radius:16px;padding:16px;width:min(96vw,820px);max-height:90vh;overflow:auto"><div class="row"><h3 style="margin:0">'+esc(name)+' &middot; '+esc(stage==='unl_not_ended'?'Unloaded, trip not ended':((INACT.data.stages.find(s=>s[0]===stage)||[0,stage])[1]))+'</h3><button class="btn sec" onclick="document.getElementById(\'inactm\').remove()">&#10005;</button></div><div class="sub" style="margin:8px 0">Loading...</div></div>';
+  document.body.appendChild(o); o.onclick=e=>{ if(e.target===o) o.remove(); };
+  try{
+    const L=await api('/api/inactive-owners/gcs?name='+encodeURIComponent(name)+'&stage='+encodeURIComponent(stage));
+    o.firstChild.lastChild.outerHTML='<table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:8px"><tr>'+['GC','Vehicle','Customer','Route','Status','Driver'].map(h=>'<th style="text-align:left;padding:6px;border-bottom:2px solid var(--brand);color:var(--brand)">'+h+'</th>').join('')+'</tr>'
+      +L.map(g=>'<tr><td style="padding:6px;border-bottom:1px solid #eee"><a href="#" data-g="'+esc(g.gc_no)+'" style="color:var(--brand);font-weight:700" onclick="document.getElementById(\'inactm\').remove();openGc(this.dataset.g);return false">'+esc(g.gc_no)+'</a></td><td style="padding:6px;border-bottom:1px solid #eee">'+esc(g.vehicle_no)+'</td><td style="padding:6px;border-bottom:1px solid #eee">'+esc(g.party)+'</td><td style="padding:6px;border-bottom:1px solid #eee">'+esc(g.from_city)+' to '+esc(g.to_city)+'</td><td style="padding:6px;border-bottom:1px solid #eee">'+esc(g.trip_status)+'</td><td style="padding:6px;border-bottom:1px solid #eee">'+esc(g.driver_name||'')+' '+esc(g.driver_phone||'')+'</td></tr>').join('')+'</table>';
+  }catch(e){ o.firstChild.lastChild.textContent=e.message; }
+}
+async function inactAssign(name,to){
+  if(to===undefined){
+    let people=[]; try{ people=await api('/api/people'); }catch(_){}
+    const dl='<datalist id="inactdl">'+people.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.email)+'</option>').join('')+'</datalist>';
+    const o=document.createElement('div'); o.id='inacta';
+    o.style.cssText='position:fixed;inset:0;z-index:360;background:rgba(30,25,45,.5);display:flex;align-items:center;justify-content:center;padding:12px';
+    o.innerHTML='<div style="background:#fff;border-radius:16px;padding:18px;width:min(94vw,460px)"><h3 style="margin:0 0 6px">Give the GCs of '+esc(name)+' to</h3><div class="sub" style="margin-bottom:8px">Type a name. The person must be an Active user with an e-mail so alerts reach him.</div><input id="inactTo" list="inactdl" autocomplete="off" placeholder="Name" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px">'+dl+'<div class="row" style="margin-top:14px"><span></span><span><button class="btn sec" onclick="document.getElementById(\'inacta\').remove()">Cancel</button> <button class="btn" id="inactGo">Assign</button></span></div></div>';
+    document.body.appendChild(o);
+    document.getElementById('inactGo').onclick=()=>{ const v=document.getElementById('inactTo').value.trim(); if(!v){ toast('Type a name'); return; } o.remove(); inactAssign(name,v); };
+    return;
+  }
+  try{ await api('/api/inactive-owners/assign',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old_name:name,new_name:to})});
+    toast(to?'Assigned to '+to:'Assignment removed'); await loadInactive(true); try{ load() }catch(_){}
+  }catch(e){ toast(e.message||'Failed'); }
+}
+function inactCsv(){
+  const d=INACT.data; if(!d) return;
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const H=['Employee (Inactive)'].concat(d.stages.map(s=>s[1]),['Unloaded, trip not ended','Total','Followed now by']);
+  const L=[H.map(q).join(',')].concat(d.rows.map(r=>[r.name].concat(d.stages.map(s=>r[s[0]]),[r.unl_not_ended,r.total,r.now_with]).map(q).join(',')));
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+L.join(String.fromCharCode(13,10))],{type:'text/csv;charset=utf-8'}));
+  a.download='inactive_employees_gcs.csv'; a.click();
+}
+const TRUCK='<svg viewBox="0 0 120 56" fill="#fff"><rect x="2" y="8" width="70" height="32" rx="3"/><path d="M76 16h22l16 14v10H76z"/><circle cx="24" cy="44" r="8"/><circle cx="52" cy="44" r="8"/><circle cx="96" cy="44" r="8"/></svg>';
+let HERO_ACT=[];
+function hact(i){ try{ HERO_ACT[i]() }catch(_){} const l=document.getElementById('list'); if(l) setTimeout(()=>l.scrollIntoView({behavior:'smooth',block:'start'}),60); }
+function renderHero(){
+  const hv=document.getElementById('hv'); if(!hv||typeof all==='undefined') return;
+  const A=all, n=f=>A.filter(f).length, keep=hv.scrollLeft;
+  HERO_ACT=[];
+  const slide=(t,sub,k)=>'<div class="hs"><div class="ht">'+t+'<small>'+sub+'</small></div><div class="hk">'+k.map(x=>{HERO_ACT.push(x[2]); return '<button class="'+(x[1]?'':'z')+'" onclick="hact('+(HERO_ACT.length-1)+')"><b>'+x[1]+'</b><span>'+x[0]+'</span></button>'}).join('')+'</div>'+TRUCK+'</div>';
+  const S=[slide('Trips overview','All active GCs',[
+    ['Total GCs',A.length,()=>setStatus('')],
+    ['In-Transit',n(g=>g.tv==='In-Transit'),()=>setStatus('In-Transit')],
+    ['Late 16+ days',n(g=>g.bucket===BUCKETS[3]||g.bucket===BUCKETS[4]),()=>setBucket(BUCKETS[3])]])];
+  if(can('ewb')) S.push(slide('Needs attention today','E-way bills and driver documents',[
+    ['E-way expires today',n(g=>g.ewb_bucket===EWB[1]),()=>setEw(EWB[1])],
+    ['E-way expired',n(g=>g.ewb_bucket===EWB[0]),()=>setEw(EWB[0])],
+    ['Docs pending 3h+',n(g=>g.doc_over),()=>setDoc('over')]]));
+  if(can('bill')) S.push(slide('Billing','Where the money is waiting',[
+    ['Bill pending',n(g=>g.tv==='Bill Pending'),()=>setStatus('Bill Pending')],
+    ['Bill not posted',n(g=>g.tv==='Bill Not Posted'),()=>setStatus('Bill Not Posted')],
+    ['Not billable yet',n(g=>g.bill_view==='Not Billable Yet'),()=>setBill('Not Billable Yet')]]));
+  if(can('trk')) S.push(slide('Tracking','IntuTrack and SIM',[
+    ['Reached, trip not ended',n(g=>g.rn_cat===RNC[2]),()=>{rnstat=RNC[2];page=1;show()}],
+    ['SIM offline',n(g=>g.sim_status==='Offline'),()=>setSstat('Offline')],
+    ['Trip ended, ERP open',n(g=>g.trip_ended_erp_open),()=>setChk('ended')]]));
+  hv.innerHTML=S.join(''); hv.scrollLeft=keep;
+  const d=document.getElementById('hd'); d.innerHTML=S.map((_,i)=>'<i'+(i===0?' class="on"':'')+'></i>').join('');
+  if(!hv._w){ hv._w=1; let touched=false;
+    hv.addEventListener('scroll',()=>{const w=hv.firstElementChild?hv.firstElementChild.offsetWidth+12:1,i=Math.round(hv.scrollLeft/w);[...d.children].forEach((e,k)=>e.classList.toggle('on',k===i))},{passive:true});
+    hv.addEventListener('touchstart',()=>{touched=true},{passive:true});
+    setInterval(()=>{ if(touched||document.hidden||innerWidth>700) return; const w=hv.firstElementChild?hv.firstElementChild.offsetWidth+12:0,max=hv.scrollWidth-hv.clientWidth; hv.scrollTo({left:(hv.scrollLeft>=max-4)?0:hv.scrollLeft+w,behavior:'smooth'}); },6000);
+  }
+}
+try{renderHero()}catch(_){}
+</script>
+<script>
+(function(){var st={};try{st=JSON.parse(localStorage.getItem('secState')||'{}')}catch(_){}
+document.querySelectorAll('main > .sec').forEach(function(h){var nx=h.nextElementSibling;if(!nx||!nx.classList.contains('stats'))return;
+ var k=(h.textContent||'').trim().slice(0,32);h.classList.add('tg');if(st[k])h.classList.add('cl');
+ h.addEventListener('click',function(e){if(e.target.closest('a'))return;h.classList.toggle('cl');st[k]=h.classList.contains('cl')?1:0;try{localStorage.setItem('secState',JSON.stringify(st))}catch(_){}});});})();
+</script>
+</body></html>
