@@ -42,3 +42,6 @@ E Way Bill API Document/
 .idea/
 Thumbs.db
 .DS_Store
+_deck/
+Images and vidoes/
+assets/media/*.mp4

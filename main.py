@@ -41,10 +41,6 @@ def init_db():
     sync.setup(con)
     con.execute("""CREATE TABLE IF NOT EXISTS sessions(
         token TEXT PRIMARY KEY, username TEXT, expires_at TEXT)""")
-    try:
-        con.execute("ALTER TABLE gc_pending ADD COLUMN invoice_date TEXT")
-    except Exception:
-        pass
     con.execute("""CREATE TABLE IF NOT EXISTS upload_links(
         token TEXT PRIMARY KEY, gc_no TEXT, created_by TEXT, created_at TEXT, expires_at TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS gc_docs(
@@ -903,14 +899,6 @@ INACT_STAGES = [("phy", "Physical Ack Pending", ("Physical Ack Pending",)),
                 ("bill", "Billing stage (Bill Pending / Not Posted)", ("Bill Pending", "Bill Not Posted"))]
 
 
-def _ack_age(s):
-    """Days since an Ack Received date (DD-MM-YYYY); None when there is no date."""
-    try:
-        return (datetime.now().date() - datetime.strptime((s or "").strip(), "%d-%m-%Y").date()).days
-    except Exception:
-        return None
-
-
 def _inactive_gcs(con):
     """Open GCs (bill not completed) whose ORIGINAL Operation Incharge is no longer Active in Plum, grouped by that person."""
     import re as _re
@@ -926,7 +914,7 @@ def _inactive_gcs(con):
     cols = {r[1] for r in con.execute("PRAGMA table_info(gc_pending)")}
     opcol = "COALESCE(NULLIF(oper_incharge_gc,''), oper_incharge)" if "oper_incharge_gc" in cols else "oper_incharge"
     for g in con.execute("SELECT gc_no, vehicle_no, party, from_city, to_city, gc_date, trip_status, gc_status, unloaded_on, intu_trip_status, "
-                         "driver_name, driver_phone, ack_received, " + opcol + " AS op, oper_incharge AS cur FROM gc_pending "
+                         "driver_name, driver_phone, " + opcol + " AS op, oper_incharge AS cur FROM gc_pending "
                          "WHERE status!='Cleared' AND COALESCE(trip_status,'')!='Bill Completed'"):
         op = (g["op"] or "").strip()
         s = st.get(op.lower())
@@ -936,7 +924,6 @@ def _inactive_gcs(con):
         un = (g["unloaded_on"] or "") not in bad or (g["gc_status"] or "") in ("UnLoaded", "Acknowledged", "Bal Payment")
         d["stage"] = next((k for k, _, vals in INACT_STAGES if (g["trip_status"] or "") in vals), "other")
         d["unl_not_ended"] = (g["intu_trip_status"] == "Reached but Not Ended") and un
-        d["ack_age"] = _ack_age(g["ack_received"])
         out.setdefault(op, []).append(d)
     return out, mapped
 
@@ -973,7 +960,7 @@ def inactive_owner_gcs(name: str, stage: str = "", admin: dict = Depends(admin_u
         lst = [g for g in lst if g["unl_not_ended"]]
     elif stage:
         lst = [g for g in lst if g["stage"] == stage]
-    return [{k: g[k] for k in ("gc_no", "vehicle_no", "party", "from_city", "to_city", "gc_date", "trip_status", "gc_status", "driver_name", "driver_phone", "ack_received", "ack_age")} for g in lst]
+    return [{k: g[k] for k in ("gc_no", "vehicle_no", "party", "from_city", "to_city", "gc_date", "trip_status", "gc_status", "driver_name", "driver_phone")} for g in lst]
 
 
 class InactiveAssign(BaseModel):
@@ -1238,14 +1225,17 @@ def list_gc(scope: str = "", user: str = Depends(current_user)):
             g.unloading_date, g.pod_file, g.unload_incharge, g.vehicle_owner, g.backend_exec, g.posted_by, g.transit_days, g.vehicle_reached,
             g.vehicle_reached_time, g.unl_plcmnt, g.unl_plcmnt_time, g.unloaded_on, g.ack_received,
             g.bill_value, g.sales_person, g.load_status, g.start_date, g.trip_status,
-            g.tracking_link, g.intu_end_time, g.intu_ended_by, g.sjv_no, g.invoice_no, g.invoice_date, g.bill_state, g.ewb_no, g.ewb_date, g.ewb_upto, g.intu_ewb_upto, g.intu_ewb_ext, g.intu_ewb_list, g.intu_last_ping, g.intu_location, g.intu_dist_km, g.intu_eta, g.intu_sim,
+            g.tracking_link, g.intu_end_time, g.intu_ended_by, g.sjv_no, g.invoice_no, g.cancelled_inv, g.invoice_date, g.lr_date, g.soft_done, g.bill_state, g.ewb_no, g.ewb_date, g.ewb_upto, g.intu_ewb_upto, g.intu_ewb_ext, g.intu_ewb_list, g.intu_last_ping, g.intu_location, g.intu_dist_km, g.intu_eta, g.intu_sim,
             g.intu_operator, g.intu_trip_status, g.intu_reached_at, g.intu_lat, g.intu_lon, g.owner_mobile, g.cus_load_name, g.cus_load_mobile, g.cus_unl_name, g.cus_unl_mobile,
             COALESCE(NULLIF(v.driver_name,''), g.driver_name) AS driver_name,
             COALESCE(NULLIF(v.driver_phone,''), g.driver_phone) AS driver_phone,
             CAST(julianday('now','localtime') - julianday({SQL_GC_DATE}) AS INTEGER) AS days,
             n.note AS last_note, n.by_user AS last_note_by, n.created_at AS last_note_at,
             (SELECT COUNT(*) FROM gc_docs d WHERE d.gc_no = g.gc_no) AS docs_n,
+            (SELECT group_concat(substr(d.uploaded_at,1,10)) FROM gc_docs d WHERE d.gc_no = g.gc_no) AS docs_dates,
+            (SELECT group_concat(substr(u.created_at,1,10)) FROM upload_links u WHERE u.gc_no = g.gc_no) AS req_dates,
             (SELECT COUNT(*) FROM gc_docs d WHERE d.gc_no = g.gc_no AND d.link_token != '') AS docs_driver_n,
+            (SELECT f.next_date FROM gc_followup f WHERE f.gc_no = g.gc_no) AS next_fu,
             (SELECT MAX(created_at) FROM upload_links u WHERE u.gc_no = g.gc_no) AS docs_req_at,
             (SELECT c.at||'|'||c.by_user||'|'||c.channel FROM contact_log c WHERE c.gc_no = g.gc_no AND c.target='driver' ORDER BY c.id DESC LIMIT 1) AS last_dc,
             (SELECT COUNT(*) FROM gc_docs d WHERE d.gc_no = g.gc_no AND d.uploaded_at >= COALESCE(
@@ -1355,21 +1345,40 @@ def get_notes(gc_no: str, user: str = Depends(current_user)):
 
 
 class Note(BaseModel):
-    note: str
+    note: str = ""
+    next_date: Optional[str] = None     # YYYY-MM-DD; "" clears the next follow-up date
 
 
 @app.post("/api/gc/{gc_no}/note")
 def add_note(gc_no: str, n: Note, user: str = Depends(current_user)):
     check_gc_access(user_info(user), gc_no)
     text = n.note.strip()
-    if not text:
+    nd = n.next_date
+    if nd is not None and nd != "" and not re.match(r"^\d{4}-\d{2}-\d{2}$", nd):
+        raise HTTPException(400, "Next follow-up date is not valid")
+    if not text and nd is None:
         raise HTTPException(400, "Note is empty")
+    now = datetime.now().isoformat(timespec="seconds")
     con = db()
-    con.execute("INSERT INTO followup_notes(gc_no, note, by_user, created_at) VALUES(?,?,?,?)",
-                (gc_no, text[:1000], user, datetime.now().isoformat(timespec="seconds")))
+    if nd is not None:
+        if nd:
+            con.execute("INSERT INTO gc_followup(gc_no, next_date, set_by, set_at) VALUES(?,?,?,?) "
+                        "ON CONFLICT(gc_no) DO UPDATE SET next_date=excluded.next_date, set_by=excluded.set_by, set_at=excluded.set_at",
+                        (gc_no, nd, user, now))
+        else:
+            con.execute("DELETE FROM gc_followup WHERE gc_no=?", (gc_no,))
+    hist = text
+    if nd:
+        hist = (text + "  " if text else "") + "[Next follow-up: " + nd[8:10] + "-" + nd[5:7] + "-" + nd[:4] + "]"
+    elif nd == "" and text:
+        hist = text
+    if hist:
+        con.execute("INSERT INTO followup_notes(gc_no, note, by_user, created_at) VALUES(?,?,?,?)",
+                    (gc_no, hist[:1000], user, now))
     con.commit()
     con.close()
-    push_erp_remark(gc_no, text, user)
+    if text:
+        push_erp_remark(gc_no, text, user)
     return {"ok": True}
 
 

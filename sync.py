@@ -82,12 +82,14 @@ def setup(con):
     for c in ['intu_last_ping', 'intu_location', 'intu_dist_km', 'intu_eta', 'intu_sim', 'intu_operator', 'intu_trip_status', 'intu_reached_at', 'intu_lat', 'intu_lon', 'intu_ewb_upto', 'intu_ewb_ext', 'intu_ewb_list']:
         if c not in have:
             con.execute(f"ALTER TABLE gc_pending ADD COLUMN {c} TEXT")
-    for c in ['sjv_no', 'bill_state', 'invoice_no', 'invoice_date', 'intu_end_time', 'intu_ended_by']:
+    for c in ['sjv_no', 'bill_state', 'invoice_no', 'invoice_date', 'lr_date', 'soft_done', 'cancelled_inv', 'intu_end_time', 'intu_ended_by']:
         if c not in have:
             con.execute(f"ALTER TABLE gc_pending ADD COLUMN {c} TEXT")
     con.execute("""CREATE TABLE IF NOT EXISTS followup_notes(
         id INTEGER PRIMARY KEY AUTOINCREMENT, gc_no TEXT, note TEXT,
         by_user TEXT, created_at TEXT)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS gc_followup(
+        gc_no TEXT PRIMARY KEY, next_date TEXT, set_by TEXT, set_at TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS vehicles(
         vehicle_no TEXT PRIMARY KEY, driver_name TEXT, driver_phone TEXT)""")
     con.execute("""CREATE TABLE IF NOT EXISTS users(
@@ -197,6 +199,9 @@ def sync_gc(con):
            f"ON CONFLICT(gc_no) DO UPDATE SET {updates}, status='Pending', "
            f"updated_at=excluded.updated_at")
     con.executemany(sql, [to_record(g) + (now,) for g in rows])
+    # LR date (ERP column 16): empty/00-00-0000 until the LR is booked
+    con.executemany("UPDATE gc_pending SET lr_date=? WHERE gc_no=?",
+                    [((str(g[16]).strip()[:10] if str(g[16]).strip() not in ("", "0", "None", "00-00-0000") else ""), str(g[IDX_GC_NO]).strip()) for g in rows if len(g) > 16])
     # keep the known billing result while the long sync runs (the upsert above resets trip_status to the Plum-computed value)
     con.execute("UPDATE gc_pending SET trip_status='Bill Completed' WHERE bill_state='Bill Completed'")
     con.execute("UPDATE gc_pending SET trip_status='Bill Not Posted' WHERE bill_state='Bill Not Posted'")
@@ -547,7 +552,9 @@ def sync_intu_ended(con, limit=3000):
 
 
 # ---------- Billing status (GC_PROFITABILITY_REPORT): SJV Number present = Bill Completed ----------
-PROFIT_GC_IDX, PROFIT_SJV_IDX, PROFIT_INV_IDX, PROFIT_INVDT_IDX = 10, 56, 25, 26   # ..., "Invoice No", "Invoice Date"   # "GC Control No", "SJV Number", "Invoice No"
+PROFIT_GC_IDX, PROFIT_SJV_IDX, PROFIT_INV_IDX, PROFIT_IDT_IDX = 10, 56, 25, 26
+PROFIT_GROSS_IDX = 27   # "Gross Value" (= Qty x Rate); the GC report only has the per-tonne rate
+#   # "GC Control No", "SJV Number", "Invoice No", "Invoice Date"   # "GC Control No", "SJV Number", "Invoice No"
 
 
 def fetch_profit_chunk(d1, d2):
@@ -565,9 +572,78 @@ def fetch_profit_chunk(d1, d2):
     return [x for x in rows if isinstance(x, list) and len(x) > PROFIT_SJV_IDX]
 
 
+INV_DETAIL = {}   # invoice no -> (party, date dd-mm-yyyy, amount, sjv), filled by fetch_invoice_status
+
+
+def _amt(s):
+    try:
+        return round(float(s), 2)
+    except Exception:
+        return None
+
+
+def find_replacement(cinv, used, inv_status):
+    """A cancelled invoice is usually re-raised as another invoice (often a proforma) for the same party and amount.
+    The ERP report keeps showing the old link, so look for the replacement: same party, same amount, not cancelled,
+    not already linked to another GC, closest date (within 20 days)."""
+    d = INV_DETAIL.get(cinv)
+    if not d:
+        return None
+    party, dt, amt, _ = d
+    a0 = _amt(amt)
+    if not a0:
+        return None
+    try:
+        t0 = datetime.strptime(dt, "%d-%m-%Y")
+    except Exception:
+        return None
+    best = None
+    for no, (pt, dd, am, sj) in INV_DETAIL.items():
+        if no == cinv or no in used or pt != party or _amt(am) != a0 or inv_status.get(no) == "Cancelled":
+            continue
+        try:
+            gap = abs((datetime.strptime(dd, "%d-%m-%Y") - t0).days)
+        except Exception:
+            continue
+        if gap <= 20 and (best is None or gap < best[0]):
+            best = (gap, no)
+    return best[1] if best else None
+
+
+def fetch_invoice_status():
+    """POSTED_INVOICE_REPORT (invstatus=All): invoice no -> Posted / Cancelled / Active (created, not posted yet)."""
+    out, today = {}, datetime.now()
+    INV_DETAIL.clear()
+    end, limit = today, today - timedelta(days=TOTAL_DAYS + 40)
+    while end > limit:
+        start = max(end - timedelta(days=CHUNK_DAYS), limit)
+        params = {"ReportName": "POSTED_INVOICE_REPORT", "Apikey": config.ERP_API_KEY, "invstatus": "All",
+                  "d1": start.strftime("%d-%m-%Y"), "d2": end.strftime("%d-%m-%Y"), "txt_useridpick": "All"}
+        r = requests.get(config.ERP_API_URL, params=params, timeout=300)
+        r.raise_for_status()
+        rows = json.loads(r.text.split("</style>", 1)[-1].strip())
+        if isinstance(rows, str):
+            rows = json.loads(rows)
+        if isinstance(rows, dict):
+            raise RuntimeError("invoice status API: " + str(rows.get("message")))
+        for x in rows:
+            if isinstance(x, list) and len(x) > 11:
+                out[str(x[1]).strip()] = str(x[11]).strip()
+                sj = str(x[10]).strip()
+                INV_DETAIL[str(x[1]).strip()] = (str(x[4]).strip().upper(), str(x[3]).strip(), str(x[8]).replace(",", "").strip(),
+                                                 "" if sj in ("0", "None") else sj)
+        end = start - timedelta(days=1)
+    return out
+
+
 def sync_billing(con):
     """Billing state from GC_PROFITABILITY_REPORT: Invoice+SJV = Bill Completed, Invoice only = Bill Not Posted. Never stops the GC sync."""
     try:
+        try:
+            inv_status = fetch_invoice_status()
+            inv_note = ""
+        except Exception as e:
+            inv_status, inv_note = {}, f" (invoice status skipped: {e})"
         today = datetime.now()
         end, limit, found = today, today - timedelta(days=TOTAL_DAYS + 40), {}
         while end > limit:
@@ -578,27 +654,46 @@ def sync_billing(con):
                 inv = str(x[PROFIT_INV_IDX]).strip()
                 sjv = "" if sjv in ("0", "None") else sjv
                 inv = "" if inv in ("0", "None") else inv
-                idt = str(x[PROFIT_INVDT_IDX]).strip() if len(x) > PROFIT_INVDT_IDX else ""
-                idt = "" if idt in ("0", "None", "00-00-0000") else idt
+                cinv = ""
+                if inv and inv_status.get(inv) == "Cancelled":   # a cancelled invoice is no invoice: the GC has to be billed again
+                    cinv, inv, sjv = inv, "", ""
                 if gc and (gc not in found or (inv and not found[gc][1])):
-                    found[gc] = (sjv, inv, idt)
+                    idt = str(x[PROFIT_IDT_IDX]).strip()
+                    idt = "" if idt in ("0", "None") else idt[:10]
+                    gv = str(x[PROFIT_GROSS_IDX]).replace(",", "").strip()
+                    gv = "" if gv in ("0", "0.00", "None") else gv
+                    found[gc] = (sjv, inv, idt, gv, cinv)
             end = start - timedelta(days=1)
+        # A cancelled invoice that was re-raised as another invoice: link the GC to the replacement
+        used = {v[1] for v in found.values() if v[1]}
+        for gc, (sjv, inv, idt, gv, cinv) in list(found.items()):
+            if cinv and not inv:
+                rep_no = find_replacement(cinv, used, inv_status)
+                if rep_no:
+                    pt, dd, am, sj = INV_DETAIL[rep_no]
+                    used.add(rep_no)
+                    found[gc] = (sj, rep_no, dd[:10], "", "")
         # The report attaches a stray SJV to GCs that have no invoice (verified in ERP: GC 1941724 has none),
         # so an SJV only counts when the GC itself has an invoice.
         # Invoice + SJV    = posted               -> Bill Completed
         # Invoice, no SJV  = created, not posted  -> Bill Not Posted
         # no Invoice       = not billed           -> Bill Not Completed (any SJV is ignored)
-        for gc, (sjv, inv, idt) in found.items():
+        for gc, (sjv, inv, idt, gv, cinv) in found.items():
             if not inv:
                 sjv = ""
             state = "Bill Completed" if (inv and sjv) else "Bill Not Posted" if inv else "Bill Not Completed"
-            con.execute("UPDATE gc_pending SET sjv_no=?, invoice_no=?, invoice_date=?, bill_state=? WHERE gc_no=?", (sjv, inv, idt if inv else "", state, gc))
+            if cinv:
+                gv = ""
+            con.execute("UPDATE gc_pending SET sjv_no=?, invoice_no=?, invoice_date=?, bill_state=?, cancelled_inv=?, bill_value=CASE WHEN ?!='' THEN ? ELSE bill_value END WHERE gc_no=?", (sjv, inv, idt if inv else "", state, cinv, gv, gv, gc))
         # PBL Own Loads are billed with an ONV invoice and never get an SJV: invoice = Bill Completed
         con.execute("UPDATE gc_pending SET bill_state='Bill Completed' WHERE bill_state='Bill Not Posted' AND load_status='Own Loads'")
         # at ANY stage: posted = Bill Completed, created-not-posted = Bill Not Posted
         con.execute("UPDATE gc_pending SET trip_status='Bill Completed' WHERE bill_state='Bill Completed'")
         con.execute("UPDATE gc_pending SET trip_status='Bill Not Posted' WHERE bill_state='Bill Not Posted'")
-        return f"billing: {len(found)} GCs checked"
+        # cancelled invoice: back to Bill Pending (ack received) instead of staying in the billed stages
+        con.execute("UPDATE gc_pending SET trip_status=CASE WHEN COALESCE(ack_received,'') NOT IN ('','0','00-00-0000') THEN 'Bill Pending' ELSE 'Ack Not Received' END "
+                    "WHERE COALESCE(cancelled_inv,'')!='' AND bill_state='Bill Not Completed' AND trip_status IN ('Bill Not Posted','Bill Completed')")
+        return f"billing: {len(found)} GCs checked, {sum(1 for v in found.values() if v[4])} cancelled invoices{inv_note}"
     except Exception as e:
         return f"billing skip: {e}"
 
@@ -807,10 +902,22 @@ def run():
     con = sqlite3.connect(DB_PATH, timeout=120)
     try:
         setup(con)
+        try:   # stage-change tracking: the ERP has no date for "Ack Soft Copy received", so note the day a GC leaves that stage
+            prev_soft = [r[0] for r in con.execute("SELECT gc_no FROM gc_pending WHERE trip_status='Waiting for Ack Soft Copy'")]
+        except Exception:
+            prev_soft = []
         count = sync_gc(con)
         apply_oper_mapping(con)
         apply_exec_overrides(con)
         vmsg = sync_erp_users(con) + " | " + sync_tracking(con) + " | " + sync_intu_live(con) + " | " + sync_intu_ended(con) + " | " + sync_billing(con) + " | " + sync_ewb(con)
+        try:
+            today_s = datetime.now().strftime("%d-%m-%Y")
+            for gc in prev_soft:
+                r = con.execute("SELECT trip_status FROM gc_pending WHERE gc_no=?", (gc,)).fetchone()
+                if r and r[0] != 'Waiting for Ack Soft Copy':
+                    con.execute("UPDATE gc_pending SET soft_done=? WHERE gc_no=?", (today_s, gc))
+        except Exception as e:
+            vmsg += f" | soft-done skip: {e}"
         con.execute("INSERT INTO sync_log(run_at, gc_count, message) VALUES(?,?,?)",
                     (datetime.now().isoformat(timespec="seconds"), count, vmsg))
         con.commit()
