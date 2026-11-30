@@ -1,5 +1,6 @@
 # main.py - GC Follow-up app
 import os, re, json, sqlite3, secrets, hashlib, threading
+import time as _time
 from typing import Optional
 from datetime import datetime, timedelta
 from fastapi import FastAPI, Response, Cookie, HTTPException, Depends, UploadFile, File, Form, Request
@@ -9,6 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from apscheduler.schedulers.background import BackgroundScheduler
 import sync, config
+from logmask import scrub, install_log_mask
+install_log_mask()          # API keys / passwords never reach logs, error messages or the database
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(BASE)
@@ -19,6 +22,15 @@ os.makedirs(ASSETS, exist_ok=True)
 
 app = FastAPI(title="P.B.L.Transport GC Follow-up")
 app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
+
+
+@app.middleware("http")
+async def _security_headers(request: Request, call_next):
+    """Tell browsers to use HTTPS only for this site (sent only when the request really came over HTTPS)."""
+    resp = await call_next(request)
+    if request.url.scheme == "https":
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return resp
 
 SQL_GC_DATE = "date(substr(g.gc_date,7,4)||'-'||substr(g.gc_date,4,2)||'-'||substr(g.gc_date,1,2))"
 SESSION_DAYS = 30
@@ -72,8 +84,8 @@ def run_sync():
         count, _ = sync.run()
         last_sync.update(at=datetime.now().isoformat(timespec="seconds"), count=count, error=None)
     except Exception as e:
-        last_sync.update(at=datetime.now().isoformat(timespec="seconds"), error=str(e))
-        print("Sync error:", e)
+        last_sync.update(at=datetime.now().isoformat(timespec="seconds"), error=scrub(e))
+        print("Sync error:", scrub(e))
     finally:
         last_sync.update(running=False)
         _sync_lock.release()
@@ -172,7 +184,7 @@ def _log_mail(to, subject, ok, err="", body_text=""):
             body_ = getattr(_CTX, "body", "") or ("" if str(body_text or "").startswith("CARD<<<") else str(body_text or ""))
             con.execute("INSERT INTO mail_log(at,source,channel,to_addr,subject,ok,error,by_user,gc_no,body) VALUES(?,?,?,?,?,?,?,?,?,?)",
                         (datetime.now().isoformat(timespec="seconds"), "auto" if auto else "manual", ch,
-                         (who or "")[:120], subj[:150], 1 if ok else 0, (err or "")[:200],
+                         (who or "")[:120], subj[:150], 1 if ok else 0, scrub(err or "")[:200],
                          "Auto alert" if auto else (getattr(_CTX, "by", "") or ""), (getattr(_CTX, "gc", "") or "")[:300], body_[:700]))
             con.commit()
         finally:
@@ -578,12 +590,56 @@ class Login(BaseModel):
     password: str
 
 
+# ---- login brute-force protection (in memory; a restart clears it) ----
+LOGIN_WINDOW = 15 * 60       # seconds a wrong attempt is remembered
+LOGIN_MAX_USER_IP = 5        # wrong attempts for one username from one address, then locked until the window passes
+LOGIN_MAX_IP = 40            # wrong attempts from one address for any usernames (the whole office shares one address)
+_login_fails = {}
+_login_lock = threading.Lock()
+
+
+def _login_wait(ukey, ip):
+    """Seconds the caller must wait before trying again (0 = allowed to try)."""
+    now = _time.time()
+    wait = 0
+    with _login_lock:
+        if len(_login_fails) > 5000:
+            for k in [k for k, v in _login_fails.items() if not v or now - v[-1] > LOGIN_WINDOW]:
+                del _login_fails[k]
+        for k, limit in ((("u", ukey, ip), LOGIN_MAX_USER_IP), (("i", ip), LOGIN_MAX_IP)):
+            ts = [t for t in _login_fails.get(k, []) if now - t < LOGIN_WINDOW]
+            _login_fails[k] = ts
+            if len(ts) >= limit:
+                wait = max(wait, int(LOGIN_WINDOW - (now - ts[0])) + 1)
+    return wait
+
+
+def _login_failed(ukey, ip):
+    now = _time.time()
+    with _login_lock:
+        for k in (("u", ukey, ip), ("i", ip)):
+            _login_fails.setdefault(k, []).append(now)
+
+
+def _login_ok(ukey, ip):
+    with _login_lock:
+        _login_fails.pop(("u", ukey, ip), None)
+
+
 @app.post("/api/login")
-def login(data: Login, response: Response):
+def login(data: Login, request: Request, response: Response):
+    ip = request.client.host if request.client else "?"
+    ukey = data.username.strip().lower()[:64]
+    wait = _login_wait(ukey, ip)
+    if wait:
+        print("login blocked (too many wrong attempts): ip=%s for %ds" % (ip, wait))
+        raise HTTPException(status_code=429, headers={"Retry-After": str(wait)},
+                            detail="Too many wrong attempts. Please try again in %d minute(s)." % max(1, (wait + 59) // 60))
     con = db()
     row = con.execute("SELECT * FROM users WHERE lower(username)=lower(?)", (data.username.strip(),)).fetchone()
     if not row or not check_pw(data.password, row["password_hash"]):
         con.close()
+        _login_failed(ukey, ip)
         raise HTTPException(status_code=401, detail="Wrong username or password")
     if row["active"] == 0:
         con.close()
@@ -594,7 +650,9 @@ def login(data: Login, response: Response):
     con.execute("DELETE FROM sessions WHERE expires_at < ?", (datetime.now().isoformat(),))
     con.commit()
     con.close()
+    _login_ok(ukey, ip)
     response.set_cookie("session", token, httponly=True, samesite="lax",
+                        secure=(request.url.scheme == "https"),     # https on the live site; plain http still works on localhost for testing
                         max_age=SESSION_DAYS * 24 * 3600)
     return {"ok": True, "name": row["full_name"] or row["username"]}
 
@@ -1059,7 +1117,7 @@ def _gc_notify_impl(gc_no: str, body: NotifyBody, request: Request, user: str):
             for t_ in targets:
                 _send_mail(t_, body.subject or "GC follow-up", text, html_)
         except Exception as e:
-            raise HTTPException(502, "Mail failed: %s" % str(e)[:200])
+            raise HTTPException(502, "Mail failed: %s" % scrub(e)[:200])
         log_contact(gc_no, "mail", (body.role or "")[:20] if not (body.skip_primary and extra) else "forwarded", "", user, _card_of(request))
         return {"ok": True, "to": ", ".join(targets), "count": len(targets)}
     if body.channel == "teams":
@@ -1079,7 +1137,7 @@ def _gc_notify_impl(gc_no: str, body: NotifyBody, request: Request, user: str):
                 for t_ in targets:
                     _send_mail(relay, "[TEAMS] %s | %s" % (t_, (body.subject or "GC follow-up")[:80]), card)
             except Exception as e:
-                raise HTTPException(502, "Teams relay failed: %s" % str(e)[:150])
+                raise HTTPException(502, "Teams relay failed: %s" % scrub(e)[:150])
             log_contact(gc_no, "teams", (body.role or "")[:20] if not (body.skip_primary and extra) else "forwarded", "", user, _card_of(request))
             return {"ok": True, "count": len(targets), "to": ", ".join(targets)}
         try:
@@ -1087,7 +1145,7 @@ def _gc_notify_impl(gc_no: str, body: NotifyBody, request: Request, user: str):
         except RuntimeError as e:
             raise HTTPException(400, "Teams is not set up (TEAMS_RELAY_MAIL / TEAMS_WEBHOOK_URL)")
         except Exception as e:
-            raise HTTPException(502, "Teams failed: %s" % str(e)[:150])
+            raise HTTPException(502, "Teams failed: %s" % scrub(e)[:150])
         return {"ok": True}
     raise HTTPException(400, "Unknown channel")
 
@@ -1422,7 +1480,7 @@ def attach_to_plum(doc_id, userid, mode):
         resp = (r.text or "")[:300]
         ok = 1 if r.status_code in (200, 201) and re.search(r'"status"\s*:\s*"success"', resp) else 0
     except Exception as e:
-        resp = "error: " + str(e)[:250]
+        resp = "error: " + scrub(e)[:250]
     c = db()
     try:
         c.execute("INSERT INTO attach_log(gc_no,file,userid,mode,ok,resp,at) VALUES(?,?,?,?,?,?,?)",
@@ -1474,7 +1532,7 @@ def push_erp_remark(gc_no, text, user):
             resp = (r.text or "")[:300]
             ok = 1 if r.status_code == 200 else 0
         except Exception as e:
-            resp = "error: " + str(e)[:250]
+            resp = "error: " + scrub(e)[:250]
         try:
             c = db()
             c.execute("CREATE TABLE IF NOT EXISTS erp_remark_log(id INTEGER PRIMARY KEY AUTOINCREMENT, gc_no TEXT, note TEXT, ok INTEGER, resp TEXT, at TEXT)")
@@ -2117,7 +2175,7 @@ def ewb_extend(body: EwbExtend, user: str = Depends(current_user)):
                 data = json.loads(data)
             res = data[0] if isinstance(data, list) and data else {}
         except Exception as e:
-            raise HTTPException(502, "Webtel not reachable: %s" % str(e)[:100])
+            raise HTTPException(502, "Webtel not reachable: %s" % scrub(e)[:100])
         ok = str(res.get("IsSuccess")).lower() == "true"
         # bookkeeping must never hide the NIC answer (the database may be busy during a sync)
         try:
@@ -2176,7 +2234,7 @@ def _ewb_pdf_bytes(no, detail=0):
                 last = e
         raise last
     except Exception as e:
-        raise HTTPException(502, "E-way bill print not available: %s" % str(e)[:120])
+        raise HTTPException(502, "E-way bill print not available: %s" % scrub(e)[:120])
 
 
 def _ewb_clean(ewb_no):

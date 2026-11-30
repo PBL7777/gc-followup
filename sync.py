@@ -3,6 +3,7 @@ import sqlite3, json, re
 from datetime import datetime, timedelta, timezone
 import requests
 import config
+from logmask import scrub
 
 DB_PATH = "gc_app.db"
 
@@ -918,6 +919,7 @@ def run():
                     con.execute("UPDATE gc_pending SET soft_done=? WHERE gc_no=?", (today_s, gc))
         except Exception as e:
             vmsg += f" | soft-done skip: {e}"
+        vmsg = scrub(vmsg)           # error texts may contain the request URL: never keep keys in the log table
         con.execute("INSERT INTO sync_log(run_at, gc_count, message) VALUES(?,?,?)",
                     (datetime.now().isoformat(timespec="seconds"), count, vmsg))
         con.commit()
