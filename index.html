@@ -138,6 +138,15 @@
        background:#fff;color:var(--text);font-size:13px;cursor:pointer}
   .acts .call{background:#16a34a;color:#fff;border-color:#16a34a}
   .acts .wheelbtn{background:#7c75dd;color:#fff;border-color:#7c75dd;font-weight:600}
+  .acts .notebtn{background:#fff;color:var(--brand);border-color:var(--brand);font-weight:600}
+  /* quick remark + next follow-up box, opened inside the GC card by the Note button */
+  .qn{margin-top:9px;padding-top:9px;border-top:1px dashed var(--line)}
+  .qn textarea{min-height:58px}
+  .qn .qnr{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:13px;font-weight:600}
+  .qn .qnr input{padding:7px;border:1px solid var(--line);border-radius:8px;font:inherit;font-weight:400}
+  .qn .qnr .quick{margin:0}
+  .qn .qna{display:flex;gap:8px;margin-top:8px}
+  .qn .qna .btn{flex:1}
   #wheel{position:fixed;inset:0;z-index:300;background:rgba(30,25,45,.45);display:flex;align-items:center;justify-content:center}
   #wheel svg{width:min(92vw,420px);height:auto;filter:drop-shadow(0 10px 30px rgba(0,0,0,.35))}
   #wheel .seg path{fill:#f2f0ec;stroke:#fff;stroke-width:3;cursor:pointer;transition:fill .12s}
@@ -1596,6 +1605,7 @@ function card(g){
     ${dcTag(g)}
     <div class="acts" onclick="event.stopPropagation()">
       ${ph?`<a class="call" href="tel:${ph}" onclick="logC('${esc(g.gc_no)}','call','driver','${ph}')"><svg class="ic"><use href="#i-phone"/></svg>Driver</a>`:''}
+      <button class="notebtn" onclick="qnToggle('${esc(g.gc_no)}',this)" title="Write a remark and set the next follow-up date right here">&#128221; Note</button>
       <button class="wheelbtn" onclick="openWheel('${esc(g.gc_no)}')" title="Open the action wheel"><svg class="ic"><use href="#i-sliders"/></svg>Actions</button>
     </div></div>`;
 }
@@ -1946,6 +1956,37 @@ async function saveNote(){
     toast('Note saved'); const no=cur.gc_no; await load(); openGc(no);
   }catch(e){toast(e.message)}
 }
+/* ---- quick remark + next follow-up date, written inside the GC card (no need to open the full GC sheet) ---- */
+function qnToggle(no,btn){
+  const card=btn.closest('.gc'); if(!card) return;
+  const old=card.querySelector('.qn'); if(old){ old.remove(); return; }
+  const g=all.find(x=>x.gc_no===no); if(!g) return;
+  const box=document.createElement('div'); box.className='qn'; box.onclick=e=>e.stopPropagation();
+  box.innerHTML=`<div class="quick">${['Driver not picking up','POD sent by courier','POD pending','Spoke to owner','Call tomorrow'].map(t=>`<button type="button" onclick="qnFill(this)">${t}</button>`).join('')}</div>
+    <textarea class="qnt" placeholder="Write what was discussed..."></textarea>
+    <div class="qnr">Next follow-up <input type="date" class="qnd" value="${esc(g.next_fu||'')}">
+      <span class="quick">${[['Today',0],['Tomorrow',1],['+3 days',3],['+5 days',5]].map(([t,n])=>`<button type="button" onclick="qnDate(this,${n})">${t}</button>`).join('')}<button type="button" onclick="qnDate(this,null)">Clear</button></span></div>
+    <div class="qna"><button type="button" class="btn" onclick="qnSave('${esc(no)}',this)">Save</button><button type="button" class="btn sec" onclick="this.closest('.qn').remove()">Cancel</button></div>`;
+  card.appendChild(box); box.querySelector('.qnt').focus();
+}
+function qnFill(b){ const t=b.closest('.qn').querySelector('.qnt'); t.value=b.textContent; t.focus(); }
+function qnDate(b,n){
+  const i=b.closest('.qn').querySelector('.qnd');
+  if(n===null){ i.value=''; return; }
+  const d=new Date(); d.setDate(d.getDate()+n);
+  i.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+async function qnSave(no,b){
+  const box=b.closest('.qn'), g=all.find(x=>x.gc_no===no); if(!g) return;
+  const text=box.querySelector('.qnt').value.trim(), nd=box.querySelector('.qnd').value||'', old=g.next_fu||'';
+  if(!text&&nd===old){ toast('Write a remark or change the next follow-up date'); return; }
+  const body={note:text}; if(nd!==old) body.next_date=nd;
+  b.disabled=true; b.textContent='Saving...';
+  try{
+    await api(`/api/gc/${encodeURIComponent(no)}/note`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    toast('Saved for GC '+no); await load();
+  }catch(e){ toast(e.message); b.disabled=false; b.textContent='Save'; }
+}
 let qaSel=null, lastNew=-1;
 async function attachFiles(no,files,type){
   files=files.filter(f=>f&&f.size);
@@ -2062,7 +2103,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePicker();close
 
 /* Filters panel stays collapsed by default; click "Filters" to open it */
 api('/api/me').then(m=>{ME=m;$('who').textContent=m.name;applyMe()}).catch(()=>{});
-load(); setInterval(()=>{if(!cur)load()},5*60*1000);
+load(); setInterval(()=>{if(!cur&&!document.querySelector('.qn'))load()},5*60*1000);   /* do not refresh the list while someone is typing a remark in a card */
 </script>
 <script>
 /* ---- follow-up contact log: who called / messaged the driver ---- */
