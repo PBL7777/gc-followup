@@ -563,7 +563,7 @@
 </nav>
 
 <main>
-  <div class="topsearch"><svg class="ti" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8B1E2B" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" autocomplete="off" placeholder="Search GC / vehicle / party / driver / WO" oninput="page=1;srchMode();show()"><button class="btn sec topclr" type="button" onclick="clearFilters()" title="Clear all filters and search">Clear filters</button><button class="btn sec topclr homeb" type="button" onclick="goWelcome()" title="Back to the overview"><svg class="ic"><use href="#i-home"/></svg>Home</button><div class="layb" id="layb"><span>Layouts</span><button type="button" data-l="1" title="Stacked: cards on top, list below" aria-label="Stacked: cards on top, list below"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="26" height="12" rx="1.5" class="lb"/></svg></button><button type="button" data-l="2" title="Sidebar left" aria-label="Sidebar left"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="8" height="12" rx="1.5" class="lb"/><rect x="11" y="7" width="16" height="12" rx="1.5" class="lb"/></svg></button><button type="button" data-l="3" title="Sidebar right" aria-label="Sidebar right"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="16" height="12" rx="1.5" class="lb"/><rect x="19" y="7" width="8" height="12" rx="1.5" class="lb"/></svg></button><button type="button" data-l="4" title="Wide sidebar left" aria-label="Wide sidebar left"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="13" height="12" rx="1.5" class="lb"/><rect x="16" y="7" width="11" height="12" rx="1.5" class="lb"/></svg></button></div></div>
+  <div class="topsearch"><svg class="ti" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8B1E2B" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg><input id="q" type="search" autocomplete="off" placeholder="Search GC / vehicle / party / driver / WO" oninput="page=1;srchMode();show()"><button class="btn sec topclr" type="button" onclick="clearFilters()" title="Clear all filters and search">Clear filters</button><button class="btn sec topclr homeb" type="button" onclick="goWelcome()" title="Back to the overview"><svg class="ic"><use href="#i-home"/></svg>Home</button><button class="btn sec topclr menub" id="menub" type="button" onclick="toggleMenu()" title="Hide or show the left menu"><span class="mh">&laquo; Hide menu</span><span class="ms">&raquo; Show menu</span></button><div class="layb" id="layb"><span>Layouts</span><button type="button" data-l="1" title="Stacked: cards on top, list below" aria-label="Stacked: cards on top, list below"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="26" height="12" rx="1.5" class="lb"/></svg></button><button type="button" data-l="2" title="Sidebar left" aria-label="Sidebar left"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="8" height="12" rx="1.5" class="lb"/><rect x="11" y="7" width="16" height="12" rx="1.5" class="lb"/></svg></button><button type="button" data-l="3" title="Sidebar right" aria-label="Sidebar right"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="16" height="12" rx="1.5" class="lb"/><rect x="19" y="7" width="8" height="12" rx="1.5" class="lb"/></svg></button><button type="button" data-l="4" title="Wide sidebar left" aria-label="Wide sidebar left"><svg viewBox="0 0 28 20" width="28" height="20"><rect x="1" y="1" width="26" height="4" rx="1" class="lt"/><rect x="1" y="7" width="13" height="12" rx="1.5" class="lb"/><rect x="16" y="7" width="11" height="12" rx="1.5" class="lb"/></svg></button></div></div>
 <div class="twoc"><aside id="lcol">
   <div class="stats" id="kpis"></div>
   <div class="hero" id="hero"><div class="hv" id="hv"></div><div class="hd" id="hd"></div></div>
@@ -2355,6 +2355,14 @@ window.addEventListener('scroll',topBtn,{passive:true});
   #rpb .dgt::after{display:none}
   #rpb .dgrp{font-size:1.15em}
   #lcol .rpgone{display:none!important}
+  /* left menu folds away when a section opens on the right; the Menu button in the search row brings it back */
+  .menub{display:none}
+  body:not(.lcol-hide) .menub .ms,body.lcol-hide .menub .mh{display:none}
+  @media(min-width:1100px){
+    body.lcol-hide:not(.lay1):not(.searching) .menub,body:not(.welcome):not(.lay1):not(.searching) .menub{display:inline-flex;align-items:center}
+    body.lcol-hide:not(.lay1):not(.searching) .twoc{grid-template-columns:minmax(0,1fr)!important}
+    body.lcol-hide:not(.lay1):not(.searching) .twoc > aside{display:none!important}
+  }
   /* sidebar = a menu of section headings; the cards open in the big panel on the right */
   @media(min-width:1100px){
     #lcol > :not(.sec){display:none!important}
@@ -2408,6 +2416,7 @@ function rpFill(){if(!rpSec)return;var els=[],n=rpSec.nextElementSibling;
     if(!document.body.classList.contains('welcome')){try{rpReset()}catch(e){}}
     rpSec=s;if(!rpFill()){rpSec=null;return}
     var t=document.getElementById('rpt');t.innerHTML='';var ic=s.querySelector('.sic');if(ic)t.appendChild(ic.cloneNode(true));t.appendChild(document.createTextNode(' '+s.textContent.trim()));
+    if(!document.body.classList.contains('lay1'))document.body.classList.add('lcol-hide');   /* give the right side the full width */
     var r=rc.getBoundingClientRect(),p=document.getElementById('rp');
     p.style.left=r.left+'px';p.style.top=r.top+'px';p.style.width=Math.max(320,r.width-8)+'px';p.style.maxHeight=Math.max(260,innerHeight-r.top-14)+'px';
     var bd=document.getElementById('rpbd');bd.style.left=r.left+'px';bd.style.top=r.top+'px';bd.style.width=r.width+'px';bd.style.height=r.height+'px';bd.classList.add('open');
@@ -2419,7 +2428,7 @@ function rpFill(){if(!rpSec)return;var els=[],n=rpSec.nextElementSibling;
       if(!rpDock){p.removeAttribute('style');document.getElementById('rpbd').classList.remove('open');p.classList.add('dock','min');rc.insertBefore(p,rc.firstChild);rpDock=true;document.body.classList.add('rpdock');rc.scrollTop=0}
       rpFill();rc.style.setProperty('--dh',(p.offsetHeight+8)+'px')},60)});
   /* clicking elsewhere closes the big (floating) panel; the compact bar stays until x / Home / Esc */
-  document.addEventListener('click',function(e){var p=document.getElementById('rp');if(!p.classList.contains('open')||rpDock)return;if(e.target.closest('#rp')||e.target.closest('#lcol div.sec'))return;setTimeout(rpClose,0)});
+  document.addEventListener('click',function(e){var p=document.getElementById('rp');if(!p.classList.contains('open')||rpDock)return;if(e.target.closest('#rp')||e.target.closest('#lcol div.sec')||e.target.closest('#menub'))return;setTimeout(rpClose,0)});
   /* keep the compact bar in step with the filters (highlighted card, live numbers) */
   var _show=window.show;if(typeof _show==='function')window.show=function(){var r=_show.apply(this,arguments);if(rpDock){rpFill();var q=document.getElementById('rp');rc.style.setProperty('--dh',(q.offsetHeight+8)+'px')}return r};
   addEventListener('scroll',function(){if((scrollY||scrollX)&&getComputedStyle(document.body).overflow==='hidden')scrollTo(0,0)},{passive:true});
@@ -2471,7 +2480,11 @@ function renderWAlerts(){var e=document.getElementById('walerts');if(!e)return;v
   e.innerHTML='<div class="wath">'+I('bell')+'Alerts - needs attention now</div>'+(L.length?'<div class="stats wacards">'+L.map(function(x,i){return '<div class="stat '+(x.sev==='red'?'red':'amber')+' blink" onclick="wAlGo('+i+')"><b>'+x.n+'<i class="dot"></i></b><span>'+X(x.txt)+'</span></div>'}).join('')+'</div>':'<div class="wan">'+I('check')+'Nothing needs attention right now.</div>')}
 function wAlGo(i){var x=(window.BELL||[])[i];if(!x)return;x.act();leaveWelcome();page=1;show()}
 (function(){var t=setInterval(function(){if(typeof all!=='undefined'&&all&&all.length){clearInterval(t);try{updateBell()}catch(e){}}},400);setInterval(function(){try{if(typeof all!=='undefined'&&all&&all.length)updateBell()}catch(e){}},60000)})();
-function goWelcome(){try{clearFilters()}catch(e){}document.body.classList.add('welcome');var r=document.getElementById('rcol');if(r)r.scrollTop=0;if(typeof rpClose==='function')rpClose()}
+function rpPlace(){var p=document.getElementById('rp'),rc=document.getElementById('rcol'),bd=document.getElementById('rpbd');if(!p||!rc||!bd||!p.classList.contains('open')||p.classList.contains('dock'))return;
+  var r=rc.getBoundingClientRect();p.style.left=r.left+'px';p.style.top=r.top+'px';p.style.width=Math.max(320,r.width-8)+'px';p.style.maxHeight=Math.max(260,innerHeight-r.top-14)+'px';
+  bd.style.left=r.left+'px';bd.style.top=r.top+'px';bd.style.width=r.width+'px';bd.style.height=r.height+'px'}
+function toggleMenu(){document.body.classList.toggle('lcol-hide');rpPlace()}
+function goWelcome(){document.body.classList.remove('lcol-hide');try{clearFilters()}catch(e){}document.body.classList.add('welcome');var r=document.getElementById('rcol');if(r)r.scrollTop=0;if(typeof rpClose==='function')rpClose()}
 function leaveWelcome(){document.body.classList.remove('welcome')}
 (function(){
   if(!window.matchMedia('(min-width:1100px)').matches)return;
