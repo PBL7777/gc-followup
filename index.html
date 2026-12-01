@@ -52,7 +52,7 @@
   .gcwpanel .gcwact{display:flex;justify-content:space-between;margin-bottom:6px;font-size:13px}
   .gcwpanel .gcwact a{color:var(--brand);font-weight:600;cursor:pointer}
   .bgrp{flex:0 1 640px;width:100%;max-width:640px}
-  .bch{display:grid;grid-template-columns:repeat(7,1fr);align-items:end;gap:8px;padding:14px 14px 10px;height:215px;background:linear-gradient(#ece7e8 1px,transparent 1px) 0 14px/100% 41px no-repeat,repeating-linear-gradient(#ece7e8 0,#ece7e8 1px,transparent 1px,transparent 41px)}
+  .bch{display:grid;grid-template-columns:repeat(8,1fr);align-items:end;gap:6px;padding:14px 14px 10px;height:240px;background:linear-gradient(#ece7e8 1px,transparent 1px) 0 14px/100% 41px no-repeat,repeating-linear-gradient(#ece7e8 0,#ece7e8 1px,transparent 1px,transparent 41px)}
   .bcc{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;cursor:pointer;min-width:0}
   .bcn{font-weight:700;font-size:15px;margin-bottom:3px}
   .bcb{width:72%;max-width:44px;border-radius:7px 7px 0 0;transition:filter .12s}
@@ -61,6 +61,9 @@
   .bcc.on .bcn{color:var(--brand)}
   .bcl{font-size:11px;font-weight:600;color:#555;margin-top:5px;text-align:center;white-space:nowrap}
   .bcg{font-size:10px;color:#888;text-align:center}
+  .bcd{font-size:10px;line-height:1.25;color:#7a6468;text-align:center;white-space:nowrap;margin-top:1px}
+  .bcc.tot .bcl{color:var(--brand)}
+  .bcc.tot .bcb{border-radius:8px}
   .dg{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
   .dgrp{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;min-width:170px}
   .dgt{background:var(--brand);color:#fff;font-weight:700;font-size:13px;text-align:center;padding:6px 10px}
@@ -1353,20 +1356,33 @@ function openUnmatched(){
   $('sheet').classList.add('open');
 }
 function setDoc(k){ dstat=(dstat===k?'':k); page=1; show(); }
-const BDX=[['0','Today'],['1','Yesterday'],['r3','3 Days'],['r4','4 Days'],['r5','5 Days'],['r6','6 Days'],['r7','1 Week']];
-function bdtLab(id){ const x=id.split('-')[1]; return x==='0'?'Today':x==='1'?'Yesterday':'Last '+x.slice(1)+' Days'+(x==='r7'?' (1 Week)':''); }
-function bdtTest(id,g){ const [k,x]=id.split('-'); if(x[0]==='r'){ const n=+x.slice(1); for(let i=0;i<n;i++) if(BDT[k][1](g,bdtDate(i))) return true; return false; } return BDT[k][1](g,bdtDate(+x)); }
+/* One bar for each of the last 7 days (every day is shown, a Sunday simply shows 0), then the total of the week.
+   Ids: '0' = today, '1' = yesterday ... '6' = six days ago, 'r7' = all 7 days together. */
+const BDX=[['0','Today'],['1','Yesterday'],['2',''],['3',''],['4',''],['5',''],['6',''],['r7','Week Total']];
+function bdtLab(id){ const x=id.split('-')[1]; if(x[0]==='r') return 'Last '+x.slice(1)+' Days (week total)'; const dmy=bdtDate(+x); return (x==='0'?'Today':x==='1'?'Yesterday':bdtParts(dmy).full)+' ('+dmy+')'; }
+function bdtTest(id,g){ const [k,x]=id.split('-'); if(x[0]==='r') return bdtSpan(+x.slice(1)).some(d=>BDT[k][1](g,d)); return BDT[k][1](g,bdtDate(+x)); }
 function bdtGrp(title,k,rows){
-  const PAL=['#E5484D','#3E9BF0','#8BC48A','#F4C95D','#F28DE0','#8E7CF0','#F2994A'];
+  const PAL=['#E5484D','#3E9BF0','#8BC48A','#F4C95D','#F28DE0','#8E7CF0','#F2994A','#8B1E2B'];
   const data=BDX.map(x=>{ const id=k+'-'+x[0], m=rows.filter(g=>bdtTest(id,g)); let n;
     if(BDTINV[k]) n=new Set(m.map(g=>g.invoice_no)).size;
     else if(k==='dr'||k==='dq'){ const f=k==='dr'?'docs_dates':'req_dates', R=x[0][0]==='r', cnt=R?+x[0].slice(1):1, set=new Set(); for(let i=0;i<cnt;i++) set.add(bdtIso(bdtDate(R?i:+x[0]))); n=m.reduce((a,g)=>a+(g[f]||'').split(',').filter(y=>set.has(y)).length,0); }
     else n=m.length;
-    return {id,lab:x[1],n,g:m.length}; });
-  const mx=Math.max(1,...data.map(d=>d.n)), H=110;
-  return `<div class="dgrp bgrp"><div class="dgt">${title}</div><div class="bch">`+data.map((d,i)=>`<div class="bcc ${bdt===d.id?'on':''}" onclick="setBdt('${d.id}')" title="${d.n} · ${d.g} GCs"><div class="bcn">${d.n}</div><div class="bcb" style="height:${Math.max(3,Math.round(d.n/mx*H))}px;background:${PAL[i]}"></div><div class="bcl">${d.lab}</div>${(BDTINV[k]||k==='dr'||k==='dq')?'<div class="bcg">'+d.g+' GCs</div>':''}</div>`).join('')+`</div></div>`; }
+    const dmy=x[0][0]==='r'?'':bdtDate(+x[0]); return {id,lab:x[1]||bdtParts(dmy).full,n,g:m.length,tot:x[0][0]==='r'}; });
+  /* the week total is a number in its own box: it must not squash the daily bars, so the scale comes from the 7 days only */
+  const mx=Math.max(1,...data.filter(d=>!d.tot).map(d=>d.n)), H=110;
+  /* under each bar: the day name (Today / Yesterday only, the other labels already are day names) and the date; the total shows where its week starts */
+  const when=id=>{ const x=id.split('-')[1]; if(x[0]==='r'){ const sp=bdtSpan(+x.slice(1)); return `<div class="bcd">since<br>${sp[sp.length-1]}</div>`; }
+    const dmy=bdtDate(+x); return `<div class="bcd">${+x<2?bdtParts(dmy).short:'&nbsp;'}<br>${dmy}</div>`; };
+  return `<div class="dgrp bgrp"><div class="dgt">${title}</div><div class="bch">`+data.map((d,i)=>`<div class="bcc ${bdt===d.id?'on':''} ${d.tot?'tot':''}" onclick="setBdt('${d.id}')" title="${d.n} · ${d.g} GCs"><div class="bcn">${d.n}</div><div class="bcb" style="height:${d.tot?56:Math.max(3,Math.round(d.n/mx*H))}px;background:${PAL[i]}"></div><div class="bcl">${d.lab}</div>${when(d.id)}${(BDTINV[k]||k==='dr'||k==='dq')?'<div class="bcg">'+d.g+' GCs</div>':''}</div>`).join('')+`</div></div>`; }
 function bdtIso(d){ return d.slice(6,10)+'-'+d.slice(3,5)+'-'+d.slice(0,2); }
-function bdtDate(back){ const d=new Date(); d.setDate(d.getDate()-back); return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear(); }
+function bdtFmt(d){ return String(d.getDate()).padStart(2,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+d.getFullYear(); }
+/* the date "back" days ago, as dd-mm-yyyy */
+function bdtDate(back){ const d=new Date(); d.setDate(d.getDate()-back); return bdtFmt(d); }
+/* every date from today back over n days (n=7: today and the 6 days before) */
+function bdtSpan(n){ const out=[], d=new Date(); for(let i=0;i<n;i++){ out.push(bdtFmt(d)); d.setDate(d.getDate()-1); } return out; }
+/* the day name of a dd-mm-yyyy date: {short:'Tue', full:'Tuesday'} */
+function bdtParts(dmy){ const i=new Date(+dmy.slice(6,10),+dmy.slice(3,5)-1,+dmy.slice(0,2)).getDay();
+  return {short:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i], full:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][i]}; }
 const BDT={pf:['Proforma Invoices Created',(g,d)=>!!g.invoice_no&&isPinv(g.invoice_no)&&g.invoice_date===d],
            inv:['Invoices Created',(g,d)=>!!g.invoice_no&&!isPinv(g.invoice_no)&&g.invoice_date===d],
            bc:['Bills Completed',(g,d)=>g.bill_state==='Bill Completed'&&!isPinv(g.invoice_no)&&g.invoice_date===d],
