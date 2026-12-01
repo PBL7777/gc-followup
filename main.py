@@ -622,6 +622,8 @@ def health():
         con.close()
     except Exception:
         raise HTTPException(status_code=503, detail="database not reachable")
+    if last_sync.get("error"):          # the last refresh failed (ERP down, or the ERP changed its report layout)
+        raise HTTPException(status_code=503, detail="the last data refresh failed")
     at = last_sync.get("at")
     if at:
         try:

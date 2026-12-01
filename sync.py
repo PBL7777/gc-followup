@@ -109,6 +109,53 @@ def setup(con):
 CHUNK_DAYS = 175   # ERP API allows at most 6 months per request
 TOTAL_DAYS = 365   # how far back to load (fetched in several 6-month pieces)
 
+# ---- layout guard for the ERP GC report ----------------------------------------------------------
+# The report is read by column POSITION (IDX_* above) and the ERP sends no column names. If the ERP team inserts, removes or
+# reorders a column, every later column shifts and the app would silently show wrong data (and could mark live GCs Cleared).
+# So before anything is written, a few key columns are checked to still look like what they should be. Adding new columns at the
+# END of the report is harmless and passes this check.
+_EMPTY = {"", "0", "None", "NONE", "NULL", "null", "00-00-0000", "-", "NA", "N/A"}
+
+
+def _is_date(v):   return bool(re.match(r"\d{2}-\d{2}-\d{4}", v))
+def _is_amount(v): return bool(re.fullmatch(r"[\d,]+(\.\d+)?", v))
+def _is_phone(v):  return len(re.sub(r"\D", "", v)) >= 10 and re.sub(r"[\d\s,+/-]", "", v) == ""
+
+
+LAYOUT_CHECKS = [
+    (IDX_GC_NO,        "GC number",         lambda v: bool(re.fullmatch(r"\d{5,9}", v))),
+    (IDX_GC_DT,        "GC date",           _is_date),
+    (IDX_DRIVER_MOBILE, "driver mobile",    _is_phone),
+    (IDX_VEHICLE_NO,   "vehicle number",    lambda v: bool(re.search(r"[A-Za-z]", v) and re.search(r"\d", v) and 5 <= len(v) <= 20)),
+    (IDX_ACK_RECEIVED, "ack received date", _is_date),
+    (IDX_FREIGHT_AMT,  "freight amount",    _is_amount),
+    (IDX_EWB_NO,       "E-way bill number", lambda v: bool(re.fullmatch(r"\d{12}", v))),
+    (IDX_UNLOADED_ON,  "unloaded-on date",  _is_date),
+    (IDX_BILL_VALUE,   "bill value",        _is_amount),
+    (IDX_OWNER_MOBILE, "owner mobile",      _is_phone),
+]
+
+
+def check_layout(rows):
+    """Raise (so the whole sync stops and the last good data is kept) when the report no longer looks like the layout we read.
+    Normal data passes every check at 95 to 100 percent; a shifted column fails it. The message names only column numbers."""
+    weak, wrong = [], []
+    for idx, label, ok in LAYOUT_CHECKS:
+        vals = [str(g[idx]).strip() for g in rows if len(g) > idx]
+        vals = [v for v in vals if v not in _EMPTY]
+        if len(vals) < 30:                       # too few filled values to judge
+            continue
+        ratio = sum(1 for v in vals if ok(v)) / len(vals)
+        if ratio < 0.3:
+            wrong.append("column %d (%s)" % (idx, label))
+        elif ratio < 0.8:
+            weak.append("column %d (%s)" % (idx, label))
+    if wrong or len(weak) >= 2:
+        raise RuntimeError("ERP report layout has changed: " + ", ".join(wrong + weak) +
+                           " no longer look as expected. Sync stopped and the last good data is kept; ask the ERP team what changed.")
+    for w in weak:
+        print("warning: ERP report %s looks unusual" % w)
+
 
 def fetch_chunk(d1, d2):
     params = {
@@ -132,8 +179,12 @@ def fetch_chunk(d1, d2):
         if str(rows.get("status", "")).lower() == "failure":
             raise RuntimeError("ERP API error: " + str(rows.get("message")))
         rows = next((v for v in rows.values() if isinstance(v, list)), [])
-    return [g for g in rows
+    good = [g for g in rows
             if isinstance(g, list) and len(g) >= MIN_COLS and str(g[IDX_GC_NO]).strip()]
+    if not good and any(isinstance(g, list) and g for g in rows):
+        raise RuntimeError("ERP report layout has changed: the rows have fewer than %d columns. "
+                           "Sync stopped and the last good data is kept; ask the ERP team what changed." % MIN_COLS)
+    return good
 
 
 def fetch_erp_rows():
@@ -146,7 +197,9 @@ def fetch_erp_rows():
         for g in fetch_chunk(start, end):
             merged.setdefault(str(g[IDX_GC_NO]).strip(), g)
         end = start - timedelta(days=1)
-    return list(merged.values())
+    rows = list(merged.values())
+    check_layout(rows)                 # stop here, before anything is written, if the ERP changed the column order
+    return rows
 
 
 def valid_date(v):
