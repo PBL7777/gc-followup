@@ -609,6 +609,30 @@ def login_page():
     return FileResponse(os.path.join(BASE, "login.html"), headers=_NOCACHE)
 
 
+HEALTH_MAX_AGE_MIN = 90     # the data refreshes every 30 minutes; older than this means the refresh is stuck
+
+
+@app.api_route("/health", methods=["GET", "HEAD"])
+def health():
+    """For an external uptime monitor: answers 200 when the app, its database and the data refresh are all healthy.
+    Opens without a login and reveals nothing but ok / not ok."""
+    try:
+        con = db()
+        con.execute("SELECT 1").fetchone()
+        con.close()
+    except Exception:
+        raise HTTPException(status_code=503, detail="database not reachable")
+    at = last_sync.get("at")
+    if at:
+        try:
+            age = (datetime.now() - datetime.fromisoformat(at)).total_seconds() / 60
+            if age > HEALTH_MAX_AGE_MIN:
+                raise HTTPException(status_code=503, detail="data refresh is older than %d minutes" % HEALTH_MAX_AGE_MIN)
+        except ValueError:
+            pass
+    return {"ok": True}
+
+
 class Login(BaseModel):
     username: str
     password: str
