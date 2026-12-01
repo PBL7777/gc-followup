@@ -785,9 +785,30 @@ F_TRACK_OR_EWAY = ["intu_end_time", "intu_ended_by", "intu_trip_status"]
 F_EWAY = ["ewb_no", "ewb_date", "ewb_upto", "intu_ewb_upto", "intu_ewb_ext", "intu_ewb_list", "ewb_nonic"]
 
 
+# Menu sections on the left of the main page (key, label). "inactive" (Inactive Employees) is admin-only and not listed here.
+SECTIONS = [("plum", "Status as per Plumbee"), ("ownload", "Bill Pending: PBL own loads vs other customers"),
+            ("docs", "Documents from Drivers"), ("billing", "Billing Status"), ("lr", "LR Follow Up Status"),
+            ("nextfu", "Next Follow-up Date"), ("created", "GCs Created: Incharge Wise"),
+            ("ewbexp", "E-way Bill Expiry (in-transit trips)"), ("ewbrev", "E-way Bill Review (ERP vs IntuTrack)"),
+            ("ewbna", "E-way Bills not assigned to PBL"), ("ewbportal", "E-way Bill Portal (Webtel / NIC)"),
+            ("intu", "Status as per IntuTrack (SIM online / offline)"), ("reached", "Reached in IntuTrack, trip not ended")]
+SEC_KEYS = [k for k, _ in SECTIONS]
+SEC_GROUP = {"ownload": "bill", "billing": "bill", "ewbexp": "ewb", "ewbrev": "ewb", "ewbna": "ewb", "ewbportal": "ewb",
+             "intu": "trk", "reached": "trk"}
+
+
+def effective_sections(stored, admin, pb, pt, pe):
+    """Sections this person sees: the ticked ones (NULL = all), and never a group whose data right is off."""
+    if admin:
+        return list(SEC_KEYS)
+    keys = SEC_KEYS if stored is None else [k for k in stored.split("|") if k in SEC_KEYS]
+    ok = {"bill": pb != "none", "ewb": bool(pe), "trk": bool(pt)}
+    return [k for k in SEC_KEYS if k in keys and ok.get(SEC_GROUP.get(k), True)]
+
+
 def user_info(username):
     con = db()
-    row = con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid "
+    row = con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid, sections "
                       "FROM users WHERE username=?", (username,)).fetchone()
     con.close()
     if not row or row["active"] == 0:
@@ -795,12 +816,15 @@ def user_info(username):
     names = [x.strip() for x in (row["exec_names"] or "").split("|") if x.strip()]
     admin = (row["role"] or "exec") == "admin"
     pb = row["perm_billing"] if row["perm_billing"] in ("none", "pending", "all") else "all"
+    pt = bool(row["perm_tracking"] if row["perm_tracking"] is not None else 1)
+    pe = bool(row["perm_eway"] if row["perm_eway"] is not None else 1)
     return {"username": row["username"], "name": row["full_name"] or row["username"],
             "role": "admin" if admin else "exec", "exec_names": names, "view_all": bool(row["view_all"]),
             "perm_billing": "all" if admin else pb,
-            "perm_tracking": True if admin else bool(row["perm_tracking"] if row["perm_tracking"] is not None else 1),
-            "perm_eway": True if admin else bool(row["perm_eway"] if row["perm_eway"] is not None else 1),
+            "perm_tracking": True if admin else pt,
+            "perm_eway": True if admin else pe,
             "perm_ewb_extend": True if admin else bool(row["perm_ewb_extend"]),
+            "sections": effective_sections(row["sections"], admin, pb, pt, pe),
             "idents": sorted({x.strip().lower() for x in (row["username"], row["full_name"], row["erp_userid"]) if (x or "").strip()})}
 
 
@@ -899,8 +923,12 @@ def team_page(session: str = Cookie(default=None)):
 def team_list(admin: dict = Depends(admin_user)):
     con = db()
     users = []
-    for r in con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid, email, intu_login, mobile, sales_names, must_change FROM users ORDER BY username"):
-        users.append({"username": r["username"], "full_name": r["full_name"] or "", "erp_userid": r["erp_userid"] or "", "email": r["email"] or "", "intu_login": r["intu_login"] or "", "mobile": r["mobile"] or "", "role": r["role"] or "exec",
+    for r in con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid, email, intu_login, mobile, sales_names, must_change, sections FROM users ORDER BY username"):
+        _pb = r["perm_billing"] if r["perm_billing"] in ("none", "pending", "all") else "all"
+        _pt = bool(r["perm_tracking"] if r["perm_tracking"] is not None else 1)
+        _pe = bool(r["perm_eway"] if r["perm_eway"] is not None else 1)
+        users.append({"username": r["username"], "sections": effective_sections(r["sections"], (r["role"] or "exec") == "admin", _pb, _pt, _pe),
+                      "full_name": r["full_name"] or "", "erp_userid": r["erp_userid"] or "", "email": r["email"] or "", "intu_login": r["intu_login"] or "", "mobile": r["mobile"] or "", "role": r["role"] or "exec",
                       "exec_names": [x for x in (r["exec_names"] or "").split("|") if x],
                       "sales_names": [x for x in (r["sales_names"] or "").split("|") if x],
                       "view_all": bool(r["view_all"]),
@@ -1278,6 +1306,7 @@ class TeamSave(BaseModel):
     intu_login: Optional[str] = None
     mobile: Optional[str] = None
     must_change: Optional[bool] = None      # True = ask the person to choose a new password at next login
+    sections: Optional[list] = None         # menu sections to show (keys from SECTIONS); None = leave as it is
 
 
 @app.post("/api/team/save")
@@ -1299,8 +1328,17 @@ def team_save(d: TeamSave, admin: dict = Depends(admin_user)):
         con.execute("DELETE FROM sessions WHERE username=?", (d.username,))
     names = "|".join(sorted({str(n).strip() for n in d.exec_names if str(n).strip()}))
     pb = d.perm_billing if d.perm_billing in ("none", "pending", "all") else "all"
+    pt, pe = bool(d.perm_tracking), bool(d.perm_eway)
+    if d.sections is not None and role != "admin":
+        secs =[k for k in SEC_KEYS if k in {str(x) for x in d.sections}]
+        con.execute("UPDATE users SET sections=? WHERE username=?", ("|".join(secs), d.username))
+        # a group with no ticked section needs no data right either: switch the right off so the server stops sending that data
+        have = {SEC_GROUP[k] for k in secs if k in SEC_GROUP}
+        if "bill" not in have: pb = "none"
+        if "ewb" not in have: pe = False
+        if "trk" not in have: pt = False
     con.execute("UPDATE users SET role=?, exec_names=?, view_all=?, perm_billing=?, perm_tracking=?, perm_eway=?, perm_ewb_extend=? WHERE username=?",
-                (role, names, 1 if d.view_all else 0, pb, 1 if d.perm_tracking else 0, 1 if d.perm_eway else 0, 1 if (d.perm_eway and d.perm_ewb_extend) else 0, d.username))
+                (role, names, 1 if d.view_all else 0, pb, 1 if pt else 0, 1 if pe else 0, 1 if (pe and d.perm_ewb_extend) else 0, d.username))
     if d.full_name is not None and d.full_name.strip():
         con.execute("UPDATE users SET full_name=? WHERE username=?", (d.full_name.strip(), d.username))
     if d.sales_names is not None:

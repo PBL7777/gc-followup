@@ -28,6 +28,13 @@
   .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
   .chk{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:13.5px}
   .chk input{width:auto}
+  .secbox{border:1px solid #e6d5d7;border-radius:9px;padding:8px 12px 10px;margin-top:8px;background:#fcf9f9}
+  .secbox .sh{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:12.5px;color:#444}
+  .secbox .sh a{color:var(--brand);cursor:pointer;text-decoration:underline}
+  .secgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:2px 14px;margin-top:4px}
+  .secgrid label{display:flex;gap:7px;align-items:center;margin:3px 0;font-size:13.5px;color:#222;cursor:pointer}
+  .secgrid input{width:auto}
+  .secgrid .g{font-size:11px;color:var(--brand);background:#f3e3e5;border-radius:4px;padding:0 5px;margin-left:2px}
   /* message box at the TOP of the window (a box at the bottom can hide behind the Windows taskbar) */
   #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2000;max-width:92vw;background:#1f7a3a;color:#fff;padding:12px 20px;border-radius:10px;font-size:15px;font-weight:600;box-shadow:0 6px 22px rgba(0,0,0,.3);display:none}
   #toast.bad{background:#b32424}
@@ -65,11 +72,35 @@
 let EX=[], US=[], SP=[];
 const PRESETS=[['Billing Executive','pending',0,0],['Billing Manager','all',0,0],['Tracking Executive','none',1,0],
                ['E-way / Tracking Follow-up','none',1,1],['Tracking Manager (all)','all',1,1]];
+/* the 13 menu sections shown on the left of the main page (key, label, data group: b = billing, e = e-way, t = tracking) */
+const SECS=[['plum','Status as per Plumbee',''],['ownload','Bill Pending: PBL own loads vs other customers','b'],['docs','Documents from Drivers',''],
+  ['billing','Billing Status','b'],['lr','LR Follow Up Status',''],['nextfu','Next Follow-up Date',''],['created','GCs Created: Incharge Wise',''],
+  ['ewbexp','E-way Bill Expiry (in-transit trips)','e'],['ewbrev','E-way Bill Review (ERP vs IntuTrack)','e'],['ewbna','E-way Bills not assigned to PBL','e'],
+  ['ewbportal','E-way Bill Portal (Webtel / NIC)','e'],['intu','Status as per IntuTrack (SIM online / offline)','t'],['reached','Reached in IntuTrack, trip not ended','t']];
+const GNAME={b:'Billing',e:'E-way',t:'Tracking'};
+const fld=(i,n)=>$('u'+i).querySelector(`[data-f=${n}]`);
+const secs=(i,g)=>[...$('u'+i).querySelectorAll('[data-sec]')].filter(x=>!g||x.dataset.g===g);
+const rightOn=(i,g)=>g==='b'?fld(i,'perm_billing').value!=='none':g==='e'?fld(i,'perm_eway').checked:fld(i,'perm_tracking').checked;
+/* Billing / Tracking / E-way changed: switch that group's sections on or off with it */
+function rightsChg(i){
+  ['b','e','t'].forEach(g=>{ const on=rightOn(i,g), L=secs(i,g); if(!on) L.forEach(x=>x.checked=false); else if(!L.some(x=>x.checked)) L.forEach(x=>x.checked=true); });
+  markPreset(i);
+}
+/* a section was ticked or cleared: keep the matching Billing / Tracking / E-way right in step */
+function secChg(i){
+  ['b','e','t'].forEach(g=>{ const any=secs(i,g).some(x=>x.checked), on=rightOn(i,g);
+    if(any&&!on){ if(g==='b')fld(i,'perm_billing').value='pending'; else if(g==='e')fld(i,'perm_eway').checked=true; else fld(i,'perm_tracking').checked=true; }
+    if(!any&&on){ if(g==='b')fld(i,'perm_billing').value='none'; else if(g==='e'){fld(i,'perm_eway').checked=false;fld(i,'perm_ewb_extend').checked=false;} else fld(i,'perm_tracking').checked=false; }
+  });
+  markPreset(i);
+}
+function secAll(i,on){ secs(i).forEach(x=>x.checked=on); secChg(i); }
 function preset(i,k){
   const c=$('u'+i), p=PRESETS[k], f=n=>c.querySelector(`[data-f=${n}]`);
   f('perm_billing').value=p[1]; f('perm_tracking').checked=!!p[2]; f('perm_eway').checked=!!p[3]; f('perm_ewb_extend').checked=false;
+  secs(i).forEach(x=>x.checked=!x.dataset.g||rightOn(i,x.dataset.g));
   markPreset(i);
-  toast(p[0]+' selected: Billing, Tracking and E-way below were set, press Save');
+  toast(p[0]+' selected: Billing, Tracking, E-way and the menu sections below were set, press Save');
 }
 /* highlight the ready-made profile that matches the Billing / Tracking / E-way settings now shown (also after manual changes) */
 function markPreset(i){
@@ -119,13 +150,19 @@ function render(){
       </div>
       <div class="pnote"></div>
       <div class="row" style="margin-top:6px">
-        <div><label>Billing</label><select data-f="perm_billing" onchange="markPreset(${i})">
+        <div><label>Billing</label><select data-f="perm_billing" onchange="rightsChg(${i})">
           <option value="none" ${u.perm_billing==='none'?'selected':''}>No billing details</option>
           <option value="pending" ${u.perm_billing==='pending'?'selected':''}>Pending billing only</option>
           <option value="all" ${u.perm_billing==='all'?'selected':''}>All billing (pending, not posted, completed)</option></select></div>
-        <div class="chk"><input type="checkbox" data-f="perm_tracking" onchange="markPreset(${i})" ${u.perm_tracking?'checked':''}> Tracking (IntuTrack, location, SIM)</div>
-        <div class="chk"><input type="checkbox" data-f="perm_eway" onchange="markPreset(${i})" ${u.perm_eway?'checked':''}> E-way bill (expiry, review)</div>
+        <div class="chk"><input type="checkbox" data-f="perm_tracking" onchange="rightsChg(${i})" ${u.perm_tracking?'checked':''}> Tracking (IntuTrack, location, SIM)</div>
+        <div class="chk"><input type="checkbox" data-f="perm_eway" onchange="rightsChg(${i})" ${u.perm_eway?'checked':''}> E-way bill (expiry, review)</div>
         <div class="chk"><input type="checkbox" data-f="perm_ewb_extend" ${u.perm_ewb_extend?'checked':''}> E-way bill EXTENSION right (files extension with NIC)</div>
+      </div>
+      <div class="secbox">
+        <div class="sh"><b>Menu sections on the left of the main page</b>
+          <a onclick="secAll(${i},true)">Select all</a><a onclick="secAll(${i},false)">None</a></div>
+        <div class="sub" style="margin:2px 0 4px">Only the ticked sections are shown to this person. Ticking or clearing a Billing, E-way or Tracking section also switches that data on or off above. Admins always see everything.</div>
+        <div class="secgrid">${SECS.map(s=>`<label><input type="checkbox" data-sec="${s[0]}" data-g="${s[2]}" onchange="secChg(${i})" ${(u.sections||SECS.map(x=>x[0])).includes(s[0])?'checked':''}> ${s[1]}${s[2]?`<span class="g">${GNAME[s[2]]}</span>`:''}</label>`).join('')}</div>
       </div>
       <label>Backend Executives followed by this person: click a name to select it (maroon with a tick), click again to remove it, then press Save. (open = not yet Bill Completed; total = all GCs of the year)</label>
       <div class="chips">${EX.map(e=>`<span class="chip ${u.exec_names.some(n=>n.toLowerCase()===e.name.toLowerCase())?'on':''}" data-n="${esc(e.name)}" onclick="this.classList.toggle('on')">${esc(e.name)}<small>${e.open_gcs} open · ${e.all_gcs} total</small></span>`).join('')}</div>
@@ -159,7 +196,8 @@ async function save(i){
       password:f('password').value||null,must_change:mc,active:f('active').value==='1',view_all:!!(f('view_all')&&f('view_all').checked),
       perm_billing:f('perm_billing')?f('perm_billing').value:'all',perm_tracking:f('perm_tracking')?f('perm_tracking').checked:true,perm_eway:f('perm_eway')?f('perm_eway').checked:true,perm_ewb_extend:!!(f('perm_ewb_extend')&&f('perm_ewb_extend').checked),
       exec_names:[...c.querySelectorAll('#map'+i+' .chip.on:not(.schip)')].filter(x=>x.dataset.n).map(x=>x.dataset.n),
-      sales_names:[...c.querySelectorAll('.schip.on')].map(x=>x.dataset.n)});
+      sales_names:[...c.querySelectorAll('.schip.on')].map(x=>x.dataset.n),
+      sections:[...c.querySelectorAll('[data-sec]:checked')].map(x=>x.dataset.sec)});
     toast('Saved: '+(u.full_name||u.username)+' rights updated'); await load();
   }catch(e){toast(typeof e.message==='string'?e.message:'Save failed',true)}
 }

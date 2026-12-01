@@ -160,7 +160,7 @@
   .btn.sec{background:#fff;color:var(--brand);border:1px solid var(--brand)}
   .quick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
   .quick button{border:1px solid var(--line);background:#faf7f7;border-radius:16px;padding:4px 10px;font-size:12.5px;cursor:pointer}
-  body.no-bill .m-bill,body.no-trk .m-trk,body.no-ewb .m-ewb{display:none!important}
+  body.no-bill .m-bill,body.no-trk .m-trk,body.no-ewb .m-ewb,.shide{display:none!important}
   .dz{border:2px dashed #c9a3a9;border-radius:10px;padding:14px;text-align:center;color:var(--brand);font-size:13.5px;margin-top:10px}
   .dz.on{background:#f8e9eb}
   .qrow{border:1px solid #e3d3d5;border-radius:10px;padding:9px 11px;margin-top:8px;cursor:pointer;background:#fff;font-size:13.5px}
@@ -559,25 +559,25 @@
   <div class="stats" id="kpis"></div>
   <div class="hero" id="hero"><div class="hv" id="hv"></div><div class="hd" id="hd"></div></div>
   <div class="stats" id="refcards"></div>
-  <div class="sec">Status As Per Plumbee</div>
-  <div class="stats" id="stats"></div>
-  <div class="sec" id="dsec">Delayed-Days-As-Per-Plumbee</div>
-  <div class="stats" id="dstats"></div>
-  <div class="sec m-bill">Bill Pending – PBL Own Loads vs Other Customers</div>
-  <div class="stats m-bill" id="lstats"></div>
-  <div class="sec">Documents From Drivers</div>
-  <div class="stats" id="docstats"></div>
-  <div class="dg" id="docdg"></div>
-  <div class="sec m-bill" id="bsec">Billing Status (SJV)</div>
-  <div class="stats m-bill" id="bstats"></div>
-  <div class="sec m-bill">Billing Status</div>
-  <div class="dg m-bill" id="btstats"></div>
-  <div class="sec">LR Follow Up Status</div>
-  <div class="dg" id="lrstats"></div>
-  <div class="sec">Next Follow-up Date</div>
-  <div class="gcw nfw" id="nfu"></div>
-  <div class="sec">GCs Created - Incharge Wise</div>
-  <div class="gcw" id="gcw">
+  <div class="sec s-plum">Status As Per Plumbee</div>
+  <div class="stats s-plum" id="stats"></div>
+  <div class="sec s-plum" id="dsec">Delayed-Days-As-Per-Plumbee</div>
+  <div class="stats s-plum" id="dstats"></div>
+  <div class="sec m-bill s-ownload">Bill Pending – PBL Own Loads vs Other Customers</div>
+  <div class="stats m-bill s-ownload" id="lstats"></div>
+  <div class="sec s-docs">Documents From Drivers</div>
+  <div class="stats s-docs" id="docstats"></div>
+  <div class="dg s-docs" id="docdg"></div>
+  <div class="sec m-bill s-billing" id="bsec">Billing Status (SJV)</div>
+  <div class="stats m-bill s-billing" id="bstats"></div>
+  <div class="sec m-bill s-billing">Billing Status</div>
+  <div class="dg m-bill s-billing" id="btstats"></div>
+  <div class="sec s-lr">LR Follow Up Status</div>
+  <div class="dg s-lr" id="lrstats"></div>
+  <div class="sec s-nextfu">Next Follow-up Date</div>
+  <div class="gcw nfw s-nextfu" id="nfu"></div>
+  <div class="sec s-created">GCs Created - Incharge Wise</div>
+  <div class="gcw s-created" id="gcw">
     <div class="gcwf">
       <label>From <input type="date" id="gcwf" onchange="gcwRender()"></label>
       <label>To <input type="date" id="gcwt" onchange="gcwRender()"></label>
@@ -590,18 +590,18 @@
     </div>
     <div class="stats" id="gcwb"></div>
   </div>
-  <div class="sec m-ewb">E-Way Bill Expiry (In-Transit trips)</div>
-  <div class="stats m-ewb" id="estats"></div>
-  <div class="sec m-ewb">E-Way Bill Review (ERP vs IntuTrack)</div>
-  <div class="stats m-ewb" id="cstats"></div>
-  <div class="sec m-ewb">E-Way Bills Not Assigned to PBL (shown in Plum / IntuTrack, not unloaded)</div>
-  <div class="stats m-ewb" id="nstats"></div>
-  <div class="sec m-ewb">E-Way Bill Portal (Webtel / NIC)</div>
-  <div class="stats m-ewb" id="pstats"></div>
-  <div class="sec m-trk">Status-As-Per-IntuTrack (with SIM Online / Offline)</div>
-  <div class="stats m-trk" id="istats"></div>
-  <div class="sec m-trk">Reached in IntuTrack, Trip Not Ended - Detail <a href="#" onclick="downloadReached();return false" style="font-size:12px;margin-left:10px">⬇ Download report</a></div>
-  <div class="stats m-trk" id="rnstats"></div>
+  <div class="sec m-ewb s-ewbexp">E-Way Bill Expiry (In-Transit trips)</div>
+  <div class="stats m-ewb s-ewbexp" id="estats"></div>
+  <div class="sec m-ewb s-ewbrev">E-Way Bill Review (ERP vs IntuTrack)</div>
+  <div class="stats m-ewb s-ewbrev" id="cstats"></div>
+  <div class="sec m-ewb s-ewbna">E-Way Bills Not Assigned to PBL (shown in Plum / IntuTrack, not unloaded)</div>
+  <div class="stats m-ewb s-ewbna" id="nstats"></div>
+  <div class="sec m-ewb s-ewbportal">E-Way Bill Portal (Webtel / NIC)</div>
+  <div class="stats m-ewb s-ewbportal" id="pstats"></div>
+  <div class="sec m-trk s-intu">Status-As-Per-IntuTrack (with SIM Online / Offline)</div>
+  <div class="stats m-trk s-intu" id="istats"></div>
+  <div class="sec m-trk s-reached">Reached in IntuTrack, Trip Not Ended - Detail <a href="#" onclick="downloadReached();return false" style="font-size:12px;margin-left:10px">⬇ Download report</a></div>
+  <div class="stats m-trk s-reached" id="rnstats"></div>
   <div class="sec m-trk" style="display:none"></div>
   <div class="stats m-trk" id="sstats" style="display:none"></div>
   <div class="sec" id="inactsec" style="display:none">Inactive Employees - GCs Not Yet Bill Completed</div>
@@ -748,7 +748,7 @@ function bellItems(){
   const G=(typeof all!=='undefined'&&Array.isArray(all))?all:[], L=[];
   const add=(n,txt,act,sev)=>{ if(n>0) L.push({n,txt,act,sev}); };
   const clear=()=>{ nfF=null;gcwF=null;bdt='';nstat='';dstat='';ewstat='';ewchk='';rnstat='';istat='';sstat='';bstat='';ltstat='';bucket='';quick='';$('fs').value=''; };
-  add(G.filter(g=>g.docs_new_n>0).length,'GC(s) with new documents from drivers, not opened yet',()=>{clear();dstat='new'},'red');
+  if(sec('docs')) add(G.filter(g=>g.docs_new_n>0).length,'GC(s) with new documents from drivers, not opened yet',()=>{clear();dstat='new'},'red');
   if(can('ewb')){
     add(G.filter(g=>g.ewb_bucket===EWB[1]).length,'In-Transit GC(s) with an E-way bill expiring today',()=>{clear();ewstat=EWB[1]},'red');
   }
@@ -791,6 +791,8 @@ async function api(url,opt){
 
 let ME=null, scopeAll=false, incDone=false;
 const can=k=>!ME||ME.role==='admin'||(k==='bill'?ME.perm_billing!=='none':k==='billall'?ME.perm_billing==='all':k==='trk'?ME.perm_tracking:k==='ewb'?ME.perm_eway:k==='ewbx'?ME.perm_ewb_extend:true);
+const SECK=['plum','ownload','docs','billing','lr','nextfu','created','ewbexp','ewbrev','ewbna','ewbportal','intu','reached'];
+const sec=k=>!ME||ME.role==='admin'||!Array.isArray(ME.sections)||ME.sections.includes(k);   /* menu section ticked for this person on the Team page */
 const hideDone=()=>!!ME&&!incDone;
 function toggleDone(){ incDone=!incDone; applyMe(); show(); }
 function toggleScope(){ scopeAll=!scopeAll; applyMe(); load(); }
@@ -799,6 +801,7 @@ function applyMe(){
   document.body.classList.toggle('no-bill',!can('bill'));
   document.body.classList.toggle('no-trk',!can('trk'));
   document.body.classList.toggle('no-ewb',!can('ewb'));
+  SECK.forEach(k=>document.querySelectorAll('.s-'+k).forEach(e=>e.classList.toggle('shide',!sec(k))));
   $('teamBtn').style.display=ME.role==='admin'?'':'none'; $('actBtn').style.display=ME.role==='admin'?'':'none'; $('mrBtn').style.display=ME.role==='admin'?'':'none';
   const ex=ME.role!=='admin';
   $('scopeBtn').style.display=(ex&&ME.view_all)?'':'none';
