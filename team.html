@@ -36,6 +36,8 @@
   .secgrid input{width:auto}
   .secgrid .g{font-size:11px;color:var(--brand);background:#f3e3e5;border-radius:4px;padding:0 5px;margin-left:2px}
   /* message box at the TOP of the window (a box at the bottom can hide behind the Windows taskbar) */
+  .tag.lock{background:#fde8e8;color:#b32424;font-weight:600}
+  #iplock{display:none;background:#fff3cd;border:1px solid #e6c453;color:#6b5200;border-radius:9px;padding:9px 12px;margin-bottom:12px;font-size:13.5px}
   #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2000;max-width:92vw;background:#1f7a3a;color:#fff;padding:12px 20px;border-radius:10px;font-size:15px;font-weight:600;box-shadow:0 6px 22px rgba(0,0,0,.3);display:none}
   #toast.bad{background:#b32424}
   .card.off{opacity:.6;border-left-color:#999}
@@ -64,7 +66,9 @@
     <select id="sf" onchange="applyFilter()"><option value="">All</option><option value="1">Active</option><option value="0">Inactive</option></select>
     <span id="cnt" class="sub" style="margin:0"></span>
     <button class="btn ghost" onclick="requireAll()" title="Every active non-admin person must choose a new password at their next login">Ask everyone to change password</button>
+    <button class="btn ghost" onclick="unlockAll()" title="Clear every wrong-password lock right now">Unlock all logins</button>
   </div>
+  <div id="iplock">An office network address is temporarily blocked after many wrong passwords, so several people may be unable to log in. Press <b>Unlock all logins</b> to let everyone try again now.</div>
   <div id="users"></div>
 </main>
 <div id="toast"></div>
@@ -123,12 +127,12 @@ async function api(u,opt){
 }
 const post=(u,b,method='POST')=>api(u,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
 async function load(){
-  const d=await api('/api/team'); EX=d.execs; US=d.users; SP=d.sales||[]; render();
+  const d=await api('/api/team'); EX=d.execs; US=d.users; SP=d.sales||[]; $('iplock').style.display=d.ip_locked?'block':'none'; render();
 }
 function render(){
   $('users').innerHTML=US.map((u,i)=>`
   <div class="card ${u.active===false?'off':''}" id="u${i}" data-s="${esc([u.username,u.full_name,u.email,u.mobile,u.erp_userid].join(' ').toLowerCase())}" data-a="${u.active===false?0:1}">
-    <h2>${esc(u.full_name||u.username)} <span class="tag">${esc(u.username)}</span>${u.active===false?'<span class="tag off">Inactive</span>':''}</h2>
+    <h2>${esc(u.full_name||u.username)} <span class="tag">${esc(u.username)}</span>${u.active===false?'<span class="tag off">Inactive</span>':''}${u.locked?'<span class="tag lock">Locked: too many wrong passwords</span>':''}</h2>
     <div class="sub">${u.role==='admin'?'Admin: sees every GC and manages the team.':'Sees only GCs of the Backend Executives selected below.'}</div>
     <div class="row">
       <div><label>Full name</label><input data-f="full_name" value="${esc(u.full_name)}"></div>
@@ -172,6 +176,7 @@ function render(){
     <div class="chips">${SP.filter(s=>(u.sales_names||[]).some(n=>n.toLowerCase()===s.name.toLowerCase())||!US.some(o=>o!==u&&(o.sales_names||[]).some(n=>n.toLowerCase()===s.name.toLowerCase()))).map(s=>`<span class="chip schip ${(u.sales_names||[]).some(n=>n.toLowerCase()===s.name.toLowerCase())?'on':''}" data-n="${esc(s.name)}" onclick="this.classList.toggle('on')">${esc(s.name)}<small>${s.gcs} GCs</small></span>`).join('')}</div>
     <div class="actions">
       <button class="btn" onclick="save(${i})">Save</button>
+      <button class="btn ghost" onclick="unlock(${i})" title="This person was blocked after wrong passwords: let them try again now">Unlock login</button>
       <button class="btn ghost" style="color:#b32424;border-color:#b32424" onclick="del(${i})">Delete</button>
     </div>
   </div>`).join('');
@@ -200,6 +205,14 @@ async function save(i){
       sections:[...c.querySelectorAll('[data-sec]:checked')].map(x=>x.dataset.sec)});
     toast('Saved: '+(u.full_name||u.username)+' rights updated'); await load();
   }catch(e){toast(typeof e.message==='string'?e.message:'Save failed',true)}
+}
+async function unlock(i){
+  const u=US[i];
+  try{await post('/api/team/unlock',{username:u.username});toast((u.full_name||u.username)+' can try to log in again now');await load()}catch(e){toast(e.message,true)}
+}
+async function unlockAll(){
+  if(!confirm('Clear every wrong-password lock now? Everyone can try to log in again.'))return;
+  try{await post('/api/team/unlock',{});toast('All logins unlocked');await load()}catch(e){toast(e.message,true)}
 }
 async function del(i){
   const u=US[i]; if(!confirm('Delete login '+u.username+'?'))return;

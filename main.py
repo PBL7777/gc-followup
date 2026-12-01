@@ -676,6 +676,33 @@ def _login_ok(ukey, ip):
         _login_fails.pop(("u", ukey, ip), None)
 
 
+def _login_unlock(ukey=None):
+    """Admin unlock: clear the wrong-attempt memory of one username (from every address), or of everyone when ukey is None."""
+    with _login_lock:
+        if ukey is None:
+            n = len(_login_fails)
+            _login_fails.clear()
+            return n
+        keys = [k for k in _login_fails if k[0] == "u" and k[1] == ukey]
+        for k in keys:
+            del _login_fails[k]
+        return len(keys)
+
+
+def _login_locked():
+    """(set of lower-case usernames locked right now, True if a whole office address is locked)."""
+    now = _time.time()
+    users, ip_locked = set(), False
+    with _login_lock:
+        for k, v in _login_fails.items():
+            n = sum(1 for t in v if now - t < LOGIN_WINDOW)
+            if k[0] == "u" and n >= LOGIN_MAX_USER_IP:
+                users.add(k[1])
+            elif k[0] == "i" and n >= LOGIN_MAX_IP:
+                ip_locked = True
+    return users, ip_locked
+
+
 @app.post("/api/login")
 def login(data: Login, request: Request, response: Response):
     ip = request.client.host if request.client else "?"
@@ -923,11 +950,12 @@ def team_page(session: str = Cookie(default=None)):
 def team_list(admin: dict = Depends(admin_user)):
     con = db()
     users = []
+    locked_users, ip_locked = _login_locked()
     for r in con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid, email, intu_login, mobile, sales_names, must_change, sections FROM users ORDER BY username"):
         _pb = r["perm_billing"] if r["perm_billing"] in ("none", "pending", "all") else "all"
         _pt = bool(r["perm_tracking"] if r["perm_tracking"] is not None else 1)
         _pe = bool(r["perm_eway"] if r["perm_eway"] is not None else 1)
-        users.append({"username": r["username"], "sections": effective_sections(r["sections"], (r["role"] or "exec") == "admin", _pb, _pt, _pe),
+        users.append({"username": r["username"], "locked": r["username"].strip().lower()[:64] in locked_users, "sections": effective_sections(r["sections"], (r["role"] or "exec") == "admin", _pb, _pt, _pe),
                       "full_name": r["full_name"] or "", "erp_userid": r["erp_userid"] or "", "email": r["email"] or "", "intu_login": r["intu_login"] or "", "mobile": r["mobile"] or "", "role": r["role"] or "exec",
                       "exec_names": [x for x in (r["exec_names"] or "").split("|") if x],
                       "sales_names": [x for x in (r["sales_names"] or "").split("|") if x],
@@ -947,7 +975,20 @@ def team_list(admin: dict = Depends(admin_user)):
         "GROUP BY TRIM(sales_person) ORDER BY c DESC")]
     con.close()
     execs = sorted(({"name": v[0], "open_gcs": v[1], "all_gcs": v[2]} for v in cnt.values()), key=lambda x: -x["open_gcs"])
-    return {"users": users, "execs": execs, "sales": sales}
+    return {"users": users, "execs": execs, "sales": sales, "ip_locked": ip_locked}
+
+
+class Unlock(BaseModel):
+    username: Optional[str] = None      # empty = unlock everyone
+
+
+@app.post("/api/team/unlock")
+def team_unlock(d: Unlock, admin: dict = Depends(admin_user)):
+    """Admin: let a person who was locked out by wrong passwords try again right now."""
+    who = (d.username or "").strip().lower()[:64]
+    n = _login_unlock(who or None)
+    print("login unlock by %s for %s" % (admin["username"], who or "everyone"))
+    return {"ok": True, "cleared": n}
 
 
 @app.get("/api/gc/{gc_no}/wa")
