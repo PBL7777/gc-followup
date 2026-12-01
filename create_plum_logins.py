@@ -21,8 +21,8 @@ for e in con.execute("SELECT * FROM erp_users WHERE status='Active' ORDER BY use
     names = sorted(c for c in cands if c.lower() in seen_be) or [uid]
     pw = "".join(secrets.choice(alphabet) for _ in range(8))
     mob = re.sub(r"\D", "", e["mobile"])[-10:]
-    con.execute("INSERT INTO users(username, password_hash, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, erp_userid, email, mobile) "
-                "VALUES(?,?,?,?,?,0,'none',1,1,?,?,?)",
+    con.execute("INSERT INTO users(username, password_hash, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, erp_userid, email, mobile, must_change) "
+                "VALUES(?,?,?,?,?,0,'none',1,1,?,?,?,1)",       # temporary password: the person must choose their own at first login
                 (uid, hash_pw(pw), e["entity"] or uid, "exec", "|".join(names), uid, e["email"], mob))
     out.append((uid, e["entity"], e["email"], mob, pw))
 con.commit()

@@ -16,32 +16,81 @@
   input{width:100%;padding:11px;margin:4px 0 14px;border:1px solid #ccc;border-radius:8px;font-size:15px}
   button{width:100%;padding:12px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:16px;cursor:pointer}
   button:disabled{opacity:.6}
-  #err{color:#b32424;font-size:14px;min-height:20px;margin-top:10px;text-align:center}
+  .err{color:#b32424;font-size:14px;min-height:20px;margin-top:10px;text-align:center}
+  .note{font-size:13px;color:#555;background:#f8eef0;border-radius:8px;padding:10px 12px;margin:0 0 14px;line-height:1.45}
+  .lnk{display:block;text-align:center;margin-top:14px;font-size:13px;color:var(--brand);background:none;width:auto;padding:0;margin-left:auto;margin-right:auto;text-decoration:underline}
 </style></head>
 <body>
-<form class="card" onsubmit="go(event)">
+<div class="card">
   <div class="logo">
     <img src="/assets/logo.png" alt="" onerror="this.remove()">
     <b>P.B.L.TRANSPORT CORPORATION PRIVATE LIMITED</b>
     <div>GC Follow-up App</div>
   </div>
-  <label>Username</label><input id="u" autocomplete="username" required autofocus>
-  <label>Password</label><input id="p" type="password" autocomplete="current-password" required>
-  <button id="b">Login</button>
-  <div id="err"></div>
-</form>
+
+  <form id="fLogin" onsubmit="go(event)">
+    <label>Username</label><input id="u" autocomplete="username" required autofocus>
+    <label>Password</label><input id="p" type="password" autocomplete="current-password" required>
+    <button id="b">Login</button>
+    <div class="err" id="err"></div>
+  </form>
+
+  <form id="fChange" style="display:none" onsubmit="change(event)">
+    <p class="note" id="cnote">Please choose your own password to continue (at least 8 characters).</p>
+    <label>Current password</label><input id="c0" type="password" autocomplete="current-password" required>
+    <label>New password</label><input id="n1" type="password" autocomplete="new-password" minlength="8" required>
+    <label>Repeat new password</label><input id="n2" type="password" autocomplete="new-password" minlength="8" required>
+    <button id="cb">Save and continue</button>
+    <div class="err" id="cerr"></div>
+    <button type="button" class="lnk" onclick="leave()">Log out</button>
+  </form>
+</div>
 <script>
+const $=id=>document.getElementById(id);
+function showChange(cur){
+  $('fLogin').style.display='none'; $('fChange').style.display='';
+  if(cur){$('c0').value=cur; $('n1').focus()} else $('c0').focus();
+}
+if(new URLSearchParams(location.search).get('change')==='1') showChange();
+
 async function go(e){
   e.preventDefault();
-  const b=document.getElementById('b'), err=document.getElementById('err');
+  const b=$('b'), err=$('err');
   b.disabled=true; err.textContent='';
   try{
     const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({username:u.value,password:p.value})});
-    if(r.ok){location.href='/';return;}
-    err.textContent=(await r.json()).detail||'Login failed';
+      body:JSON.stringify({username:$('u').value,password:$('p').value})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){
+      if(j.must_change){ showChange($('p').value); return; }
+      location.href='/'; return;
+    }
+    err.textContent=j.detail||'Login failed';
   }catch(_){err.textContent='Cannot connect to server';}
   b.disabled=false;
+}
+
+async function change(e){
+  e.preventDefault();
+  const b=$('cb'), err=$('cerr');
+  err.textContent='';
+  if($('n1').value!==$('n2').value){err.textContent='The two new passwords are not the same';return}
+  b.disabled=true;
+  try{
+    const r=await fetch('/api/me/password',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({current:$('c0').value,new:$('n1').value})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){location.href='/';return}
+    if(r.status===401&&!/current password/i.test(j.detail||'')){ // session lost: start again
+      $('fChange').style.display='none'; $('fLogin').style.display=''; $('err').textContent='Please log in again'; b.disabled=false; return}
+    err.textContent=j.detail||'Could not change the password';
+  }catch(_){err.textContent='Cannot connect to server';}
+  b.disabled=false;
+}
+
+async function leave(){
+  try{await fetch('/api/logout',{method:'POST'})}catch(_){}
+  location.href='/login';
 }
 </script>
 </body></html>

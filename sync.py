@@ -98,7 +98,8 @@ def setup(con):
     ucols = {r[1] for r in con.execute("PRAGMA table_info(users)")}
     for c, d in (("role", "TEXT DEFAULT 'admin'"), ("exec_names", "TEXT DEFAULT ''"), ("view_all", "INTEGER DEFAULT 0"),
                  ("perm_billing", "TEXT DEFAULT 'all'"), ("perm_tracking", "INTEGER DEFAULT 1"), ("perm_eway", "INTEGER DEFAULT 1"), ("perm_ewb_extend", "INTEGER DEFAULT 0"), ("active", "INTEGER DEFAULT 1"),
-                 ("erp_userid", "TEXT DEFAULT ''"), ("email", "TEXT DEFAULT ''"), ("intu_login", "TEXT DEFAULT ''"), ("mobile", "TEXT DEFAULT ''"), ("sales_names", "TEXT DEFAULT ''")):
+                 ("erp_userid", "TEXT DEFAULT ''"), ("email", "TEXT DEFAULT ''"), ("intu_login", "TEXT DEFAULT ''"), ("mobile", "TEXT DEFAULT ''"), ("sales_names", "TEXT DEFAULT ''"),
+                 ("must_change", "INTEGER DEFAULT 0")):      # 1 = the person must choose their own password at next login
         if c not in ucols:                      # existing logins become admins; new ones are set by the admin
             con.execute(f"ALTER TABLE users ADD COLUMN {c} {d}")
     con.execute("""CREATE TABLE IF NOT EXISTS sync_log(

@@ -19,6 +19,8 @@
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
   .chip{border:1px solid #d9c3c6;border-radius:20px;padding:5px 11px;font-size:13px;cursor:pointer;user-select:none;background:#fff}
   .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .chip.on::before{content:"\2713\00a0";font-weight:700}
+  .pnote{font-size:12.5px;color:#6b4b50;margin:6px 0 2px;min-height:16px}
   .chip small{opacity:.75;margin-left:4px}
   .btn{background:var(--brand);color:#fff;border:0;padding:9px 16px;border-radius:8px;font-size:14px;cursor:pointer}
   .btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand)}
@@ -26,7 +28,9 @@
   .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
   .chk{display:flex;gap:6px;align-items:center;margin-top:10px;font-size:13.5px}
   .chk input{width:auto}
-  #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;display:none}
+  /* message box at the TOP of the window (a box at the bottom can hide behind the Windows taskbar) */
+  #toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2000;max-width:92vw;background:#1f7a3a;color:#fff;padding:12px 20px;border-radius:10px;font-size:15px;font-weight:600;box-shadow:0 6px 22px rgba(0,0,0,.3);display:none}
+  #toast.bad{background:#b32424}
   .card.off{opacity:.6;border-left-color:#999}
   .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
   .bar input{flex:1;min-width:200px;width:auto}
@@ -43,7 +47,7 @@
     <div class="row">
       <div><label>Username</label><input id="nu" autocomplete="off"></div>
       <div><label>Full name</label><input id="nn" autocomplete="off"></div>
-      <div><label>Password (min 6)</label><input id="np" type="password" autocomplete="new-password"></div>
+      <div><label>Temporary password (min 6). The person chooses their own at first login</label><input id="np" type="password" autocomplete="new-password"></div>
       <div><label>Role</label><select id="nr"><option value="exec">Executive (sees only mapped GCs)</option><option value="admin">Admin (sees all, manages team)</option></select></div>
     </div>
     <div class="actions"><button class="btn" onclick="addUser()">Add person</button></div>
@@ -52,6 +56,7 @@
     <input id="q" placeholder="Search name, username, email, mobile..." oninput="applyFilter()">
     <select id="sf" onchange="applyFilter()"><option value="">All</option><option value="1">Active</option><option value="0">Inactive</option></select>
     <span id="cnt" class="sub" style="margin:0"></span>
+    <button class="btn ghost" onclick="requireAll()" title="Every active non-admin person must choose a new password at their next login">Ask everyone to change password</button>
   </div>
   <div id="users"></div>
 </main>
@@ -63,11 +68,22 @@ const PRESETS=[['Billing Executive','pending',0,0],['Billing Manager','all',0,0]
 function preset(i,k){
   const c=$('u'+i), p=PRESETS[k], f=n=>c.querySelector(`[data-f=${n}]`);
   f('perm_billing').value=p[1]; f('perm_tracking').checked=!!p[2]; f('perm_eway').checked=!!p[3]; f('perm_ewb_extend').checked=false;
-  toast(p[0]+' selected, press Save');
+  markPreset(i);
+  toast(p[0]+' selected: Billing, Tracking and E-way below were set, press Save');
+}
+/* highlight the ready-made profile that matches the Billing / Tracking / E-way settings now shown (also after manual changes) */
+function markPreset(i){
+  const c=$('u'+i); if(!c)return; const f=n=>c.querySelector(`[data-f=${n}]`);
+  if(!f('perm_billing'))return;
+  const b=f('perm_billing').value, t=!!(f('perm_tracking')&&f('perm_tracking').checked), e=!!(f('perm_eway')&&f('perm_eway').checked);
+  let hit=-1; PRESETS.forEach((p,k)=>{ if(p[1]===b&&!!p[2]===t&&!!p[3]===e) hit=k; });
+  c.querySelectorAll('.pf').forEach(x=>x.classList.toggle('on',+x.dataset.pk===hit));
+  const n=c.querySelector('.pnote');
+  if(n) n.textContent=hit>=0?'Selected profile: '+PRESETS[hit][0]+'  (it sets Billing, Tracking and E-way below. Extension is never set by a profile)':'Custom settings: no ready-made profile matches';
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2800)}
+function toast(m,bad){const t=$('toast');t.textContent=m;t.className=bad?'bad':'';t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',4500)}
 async function api(u,opt){
   const r=await fetch(u,opt);
   if(r.status===401){location='/login';throw new Error('login')}
@@ -93,23 +109,25 @@ function render(){
       <div><label>Mobile number (WhatsApp)</label><input data-f="mobile" type="tel" inputmode="numeric" maxlength="14" value="${esc(u.mobile||'')}"></div>
       <div><label>Email</label><input data-f="email" type="email" value="${esc(u.email||'')}"></div>
       <div><label>Login status</label><select data-f="active"><option value="1" ${u.active!==false?'selected':''}>Active (can log in)</option><option value="0" ${u.active===false?'selected':''}>Inactive (login blocked)</option></select></div>
-      <div><label>New password (leave empty to keep)</label><input data-f="password" type="password" autocomplete="new-password"></div>
+      <div><label>New password (leave empty to keep)</label><input data-f="password" type="password" autocomplete="new-password" oninput="if(this.value)this.closest('.row').querySelector('[data-f=must_change]').checked=true"></div>
+      <div class="chk"><input type="checkbox" data-f="must_change" ${u.must_change?'checked':''}> Ask this person to choose a new password at next login</div>
     </div>
     <div id="map${i}" style="${u.role==='admin'?'display:none':''}">
       <label>Access profile (what this person can see)</label>
       <div class="chips">
-        ${PRESETS.map((p,k)=>`<span class="chip" onclick="preset(${i},${k})">${p[0]}</span>`).join('')}
+        ${PRESETS.map((p,k)=>`<span class="chip pf" data-pk="${k}" onclick="preset(${i},${k})">${p[0]}</span>`).join('')}
       </div>
+      <div class="pnote"></div>
       <div class="row" style="margin-top:6px">
-        <div><label>Billing</label><select data-f="perm_billing">
+        <div><label>Billing</label><select data-f="perm_billing" onchange="markPreset(${i})">
           <option value="none" ${u.perm_billing==='none'?'selected':''}>No billing details</option>
           <option value="pending" ${u.perm_billing==='pending'?'selected':''}>Pending billing only</option>
           <option value="all" ${u.perm_billing==='all'?'selected':''}>All billing (pending, not posted, completed)</option></select></div>
-        <div class="chk"><input type="checkbox" data-f="perm_tracking" ${u.perm_tracking?'checked':''}> Tracking (IntuTrack, location, SIM)</div>
-        <div class="chk"><input type="checkbox" data-f="perm_eway" ${u.perm_eway?'checked':''}> E-way bill (expiry, review)</div>
+        <div class="chk"><input type="checkbox" data-f="perm_tracking" onchange="markPreset(${i})" ${u.perm_tracking?'checked':''}> Tracking (IntuTrack, location, SIM)</div>
+        <div class="chk"><input type="checkbox" data-f="perm_eway" onchange="markPreset(${i})" ${u.perm_eway?'checked':''}> E-way bill (expiry, review)</div>
         <div class="chk"><input type="checkbox" data-f="perm_ewb_extend" ${u.perm_ewb_extend?'checked':''}> E-way bill EXTENSION right (files extension with NIC)</div>
       </div>
-      <label>Backend Executives followed by this person (open = not yet Bill Completed; total = all GCs of the year)</label>
+      <label>Backend Executives followed by this person: click a name to select it (maroon with a tick), click again to remove it, then press Save. (open = not yet Bill Completed; total = all GCs of the year)</label>
       <div class="chips">${EX.map(e=>`<span class="chip ${u.exec_names.some(n=>n.toLowerCase()===e.name.toLowerCase())?'on':''}" data-n="${esc(e.name)}" onclick="this.classList.toggle('on')">${esc(e.name)}<small>${e.open_gcs} open · ${e.all_gcs} total</small></span>`).join('')}</div>
       <div class="chk"><input type="checkbox" data-f="view_all" ${u.view_all?'checked':''}> Allow "Show all GCs" switch (see and follow up GCs of others)</div>
     </div>
@@ -120,6 +138,7 @@ function render(){
       <button class="btn ghost" style="color:#b32424;border-color:#b32424" onclick="del(${i})">Delete</button>
     </div>
   </div>`).join('');
+  US.forEach((u,i)=>markPreset(i));
   applyFilter();
 }
 function applyFilter(){
@@ -133,25 +152,31 @@ function applyFilter(){
 function roleChg(i,v){$('map'+i).style.display=v==='admin'?'none':''}
 async function save(i){
   const c=$('u'+i), u=US[i], f=n=>c.querySelector(`[data-f=${n}]`);
+  /* send the "must change password" flag only when the admin typed a password or changed the tick box: a stale tick box must never flag someone who already chose their own password */
+  const mcNow=!!(f('must_change')&&f('must_change').checked), mc=(f('password').value||mcNow!==!!u.must_change)?mcNow:null;
   try{
     await post('/api/team/save',{username:u.username,role:f('role').value,full_name:f('full_name').value,erp_userid:f('erp_userid').value,intu_login:f('intu_login').value,mobile:f('mobile').value,email:f('email').value,
-      password:f('password').value||null,active:f('active').value==='1',view_all:!!(f('view_all')&&f('view_all').checked),
+      password:f('password').value||null,must_change:mc,active:f('active').value==='1',view_all:!!(f('view_all')&&f('view_all').checked),
       perm_billing:f('perm_billing')?f('perm_billing').value:'all',perm_tracking:f('perm_tracking')?f('perm_tracking').checked:true,perm_eway:f('perm_eway')?f('perm_eway').checked:true,perm_ewb_extend:!!(f('perm_ewb_extend')&&f('perm_ewb_extend').checked),
       exec_names:[...c.querySelectorAll('#map'+i+' .chip.on:not(.schip)')].filter(x=>x.dataset.n).map(x=>x.dataset.n),
       sales_names:[...c.querySelectorAll('.schip.on')].map(x=>x.dataset.n)});
-    toast('Saved'); await load();
-  }catch(e){toast(typeof e.message==='string'?e.message:'Save failed')}
+    toast('Saved: '+(u.full_name||u.username)+' rights updated'); await load();
+  }catch(e){toast(typeof e.message==='string'?e.message:'Save failed',true)}
 }
 async function del(i){
   const u=US[i]; if(!confirm('Delete login '+u.username+'?'))return;
-  try{await api('/api/team/user/'+encodeURIComponent(u.username),{method:'DELETE'});toast('Deleted');await load()}catch(e){toast(e.message)}
+  try{await api('/api/team/user/'+encodeURIComponent(u.username),{method:'DELETE'});toast('Deleted');await load()}catch(e){toast(e.message,true)}
+}
+async function requireAll(){
+  if(!confirm('Every active person (except admins) will be asked to choose a new password the next time they log in.\n\nA login that several people share (for example a vendor or audit login) will lock the others out once one person changes it. Untick it for those people afterwards.\n\nContinue?'))return;
+  try{const r=await post('/api/team/require-change',{});toast(r.count+' people will be asked to change their password');await load()}catch(e){toast(e.message,true)}
 }
 async function addUser(){
   try{
     await post('/api/team/user',{username:$('nu').value,full_name:$('nn').value,password:$('np').value,role:$('nr').value});
     ['nu','nn','np'].forEach(x=>$(x).value='');toast('Person added, now choose their Backend Executives');await load();
-  }catch(e){toast(e.message)}
+  }catch(e){toast(e.message,true)}
 }
-load().catch(e=>{if(e.message!=='login')toast(e.message)});
+load().catch(e=>{if(e.message!=='login')toast(e.message,true)});
 </script>
 </body></html>

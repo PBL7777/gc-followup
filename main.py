@@ -566,17 +566,36 @@ def user_from_token(token):
     return row["username"]
 
 
-def current_user(session: str = Cookie(default=None)):
+def _must_change(username):
+    """True when the person still has to choose their own password (temporary password set by the admin)."""
+    try:
+        con = db()
+        r = con.execute("SELECT must_change FROM users WHERE username=?", (username,)).fetchone()
+        con.close()
+        return bool(r and r["must_change"])
+    except Exception:
+        return False
+
+
+_PW_FREE_PATHS = ("/api/me", "/api/logout")      # the only calls allowed while a password change is pending
+
+
+def current_user(request: Request, session: str = Cookie(default=None)):
     user = user_from_token(session)
     if not user:
         raise HTTPException(status_code=401, detail="Login required")
+    if request.url.path not in _PW_FREE_PATHS and _must_change(user):
+        raise HTTPException(status_code=403, detail="PASSWORD_CHANGE_REQUIRED")
     return user
 
 
 @app.get("/")
 def home(session: str = Cookie(default=None)):
-    if not user_from_token(session):
+    u = user_from_token(session)
+    if not u:
         return RedirectResponse("/login")
+    if _must_change(u):
+        return RedirectResponse("/login?change=1")
     return FileResponse(os.path.join(BASE, "index.html"))
 
 
@@ -654,7 +673,64 @@ def login(data: Login, request: Request, response: Response):
     response.set_cookie("session", token, httponly=True, samesite="lax",
                         secure=(request.url.scheme == "https"),     # https on the live site; plain http still works on localhost for testing
                         max_age=SESSION_DAYS * 24 * 3600)
-    return {"ok": True, "name": row["full_name"] or row["username"]}
+    return {"ok": True, "name": row["full_name"] or row["username"], "must_change": bool(row["must_change"])}
+
+
+class ChangePw(BaseModel):
+    current: str
+    new: str
+
+
+_WEAK_PW = {"password", "password1", "password123", "12345678", "123456789", "1234567890", "qwerty123", "qwertyui",
+            "admin123", "welcome1", "welcome123", "india123", "pbl12345", "pbltransport", "abcd1234", "11111111"}
+
+
+def _pw_problem(pw, username):
+    """Return a message when the new password is not acceptable, else an empty string."""
+    if len(pw) < 8:
+        return "New password must be at least 8 characters"
+    if len(pw) > 128:
+        return "New password is too long"
+    if pw.lower() == (username or "").lower():
+        return "New password cannot be the same as your username"
+    if len(set(pw)) < 4 or pw.lower() in _WEAK_PW:
+        return "That password is too easy to guess. Please choose a different one"
+    return ""
+
+
+@app.post("/api/me/password")
+def change_password(d: ChangePw, request: Request, session: str = Cookie(default=None)):
+    """A person changes their own password (also the forced change after an admin-set temporary password)."""
+    user = user_from_token(session)
+    if not user:
+        raise HTTPException(status_code=401, detail="Login required")
+    ip = request.client.host if request.client else "?"
+    ukey = "pw:" + user.lower()
+    wait = _login_wait(ukey, ip)            # same brute-force limit as the login page
+    if wait:
+        raise HTTPException(status_code=429, headers={"Retry-After": str(wait)},
+                            detail="Too many wrong attempts. Please try again in %d minute(s)." % max(1, (wait + 59) // 60))
+    con = db()
+    row = con.execute("SELECT password_hash, active FROM users WHERE username=?", (user,)).fetchone()
+    if not row or row["active"] == 0:
+        con.close()
+        raise HTTPException(status_code=401, detail="Login required")
+    if not check_pw(d.current, row["password_hash"]):
+        con.close()
+        _login_failed(ukey, ip)
+        raise HTTPException(status_code=401, detail="Your current password is wrong")
+    problem = _pw_problem(d.new, user)
+    if not problem and d.new == d.current:
+        problem = "New password must be different from the current one"
+    if problem:
+        con.close()
+        raise HTTPException(status_code=400, detail=problem)
+    con.execute("UPDATE users SET password_hash=?, must_change=0 WHERE username=?", (hash_pw(d.new), user))
+    con.execute("DELETE FROM sessions WHERE username=? AND token!=?", (user, session))     # other devices must log in again
+    con.commit()
+    con.close()
+    _login_ok(ukey, ip)
+    return {"ok": True}
 
 
 @app.post("/api/logout")
@@ -781,6 +857,8 @@ def team_page(session: str = Cookie(default=None)):
     u = user_from_token(session)
     if not u:
         return RedirectResponse("/login")
+    if _must_change(u):
+        return RedirectResponse("/login?change=1")
     if user_info(u)["role"] != "admin":
         return RedirectResponse("/")
     return FileResponse(os.path.join(BASE, "team.html"))
@@ -790,14 +868,15 @@ def team_page(session: str = Cookie(default=None)):
 def team_list(admin: dict = Depends(admin_user)):
     con = db()
     users = []
-    for r in con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid, email, intu_login, mobile, sales_names FROM users ORDER BY username"):
+    for r in con.execute("SELECT username, full_name, role, exec_names, view_all, perm_billing, perm_tracking, perm_eway, perm_ewb_extend, active, erp_userid, email, intu_login, mobile, sales_names, must_change FROM users ORDER BY username"):
         users.append({"username": r["username"], "full_name": r["full_name"] or "", "erp_userid": r["erp_userid"] or "", "email": r["email"] or "", "intu_login": r["intu_login"] or "", "mobile": r["mobile"] or "", "role": r["role"] or "exec",
                       "exec_names": [x for x in (r["exec_names"] or "").split("|") if x],
                       "sales_names": [x for x in (r["sales_names"] or "").split("|") if x],
                       "view_all": bool(r["view_all"]),
                       "perm_billing": r["perm_billing"] if r["perm_billing"] in ("none", "pending", "all") else "all",
                       "perm_tracking": bool(r["perm_tracking"] if r["perm_tracking"] is not None else 1),
-                      "perm_eway": bool(r["perm_eway"] if r["perm_eway"] is not None else 1), "perm_ewb_extend": bool(r["perm_ewb_extend"]), "active": r["active"] != 0})
+                      "perm_eway": bool(r["perm_eway"] if r["perm_eway"] is not None else 1), "perm_ewb_extend": bool(r["perm_ewb_extend"]), "active": r["active"] != 0,
+                      "must_change": bool(r["must_change"])})
     cnt = {}
     for r in con.execute("SELECT backend_exec AS n, SUM(trip_status!='Bill Completed') AS o, COUNT(*) AS c FROM gc_pending "
                          "WHERE status!='Cleared' GROUP BY backend_exec"):
@@ -1167,6 +1246,7 @@ class TeamSave(BaseModel):
     email: Optional[str] = None
     intu_login: Optional[str] = None
     mobile: Optional[str] = None
+    must_change: Optional[bool] = None      # True = ask the person to choose a new password at next login
 
 
 @app.post("/api/team/save")
@@ -1208,11 +1288,25 @@ def team_save(d: TeamSave, admin: dict = Depends(admin_user)):
         if len(d.password) < 6:
             con.close()
             raise HTTPException(400, "Password must be at least 6 characters")
-        con.execute("UPDATE users SET password_hash=? WHERE username=?", (hash_pw(d.password), d.username))
+        # a password typed by the admin is temporary: the person chooses their own at next login (unless the admin unticks it)
+        con.execute("UPDATE users SET password_hash=?, must_change=? WHERE username=?",
+                    (hash_pw(d.password), 0 if d.must_change is False else 1, d.username))
         con.execute("DELETE FROM sessions WHERE username=?", (d.username,))
+    elif d.must_change is not None:
+        con.execute("UPDATE users SET must_change=? WHERE username=?", (1 if d.must_change else 0, d.username))
     con.commit()
     con.close()
     return {"ok": True}
+
+
+@app.post("/api/team/require-change")
+def team_require_change(admin: dict = Depends(admin_user)):
+    """Ask every active non-admin person to choose a new password at their next login."""
+    con = db()
+    n = con.execute("UPDATE users SET must_change=1 WHERE active!=0 AND role!='admin'").rowcount
+    con.commit()
+    con.close()
+    return {"ok": True, "count": n}
 
 
 class NewUser(BaseModel):
@@ -1220,6 +1314,7 @@ class NewUser(BaseModel):
     full_name: str = ""
     password: str
     role: str = "exec"
+    must_change: bool = True
 
 
 @app.post("/api/team/user")
@@ -1231,8 +1326,8 @@ def team_add(d: NewUser, admin: dict = Depends(admin_user)):
     if con.execute("SELECT 1 FROM users WHERE username=?", (u,)).fetchone():
         con.close()
         raise HTTPException(400, "Username already exists")
-    con.execute("INSERT INTO users(username, password_hash, full_name, role, exec_names, view_all) VALUES(?,?,?,?,?,0)",
-                (u, hash_pw(d.password), d.full_name.strip(), "admin" if d.role == "admin" else "exec", ""))
+    con.execute("INSERT INTO users(username, password_hash, full_name, role, exec_names, view_all, must_change) VALUES(?,?,?,?,?,0,?)",
+                (u, hash_pw(d.password), d.full_name.strip(), "admin" if d.role == "admin" else "exec", "", 1 if d.must_change else 0))
     con.commit()
     con.close()
     return {"ok": True}

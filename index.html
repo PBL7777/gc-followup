@@ -519,6 +519,7 @@
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l3 3M14 9l2 2"/></symbol>
 </defs></svg>
 <header>
   <div class="t">
@@ -537,6 +538,7 @@
     <button class="hbtn ghost" onclick="downloadCsv()" title="Download the GCs currently shown (Excel / CSV)"><svg class="ic"><use href="#i-down"/></svg>Download</button>
     <button class="hbtn ghost" onclick="openGuide()" title="What each card number means"><svg class="ic"><use href="#i-info"/></svg>Guide</button>
     <button class="hbtn ghost" id="syncBtn" onclick="syncNow()" title="Fetch the latest data from ERP and IntuTrack now"><svg class="ic"><use href="#i-refresh"/></svg>Refresh Now</button>
+    <button class="hbtn ghost" onclick="openPw()" title="Change your password"><svg class="ic"><use href="#i-key"/></svg>Password</button>
     <button class="hbtn" onclick="logout()"><svg class="ic"><use href="#i-logout"/></svg>Logout</button>
   </div>
 </header>
@@ -778,6 +780,8 @@ function when(s){if(!s)return'';const d=new Date(s);return d.toLocaleDateString(
 async function api(url,opt){
   const r=await fetch(url,opt);
   if(r.status===401){location.href='/login';throw new Error('login')}
+  if(r.status===403){let d='';try{d=(await r.clone().json()).detail}catch(_){}
+    if(d==='PASSWORD_CHANGE_REQUIRED'){location.href='/login?change=1';throw new Error('login')}}
   if(!r.ok){let m='Error';try{m=(await r.json()).detail}catch(_){};throw new Error(m)}
   return r.json();
 }
@@ -2371,6 +2375,13 @@ function rpFill(){if(!rpSec)return;var els=[],n=rpSec.nextElementSibling;
     mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E") center/contain no-repeat}
   #zoom{position:fixed;inset:0;z-index:700;display:none;align-items:center;justify-content:center;background:rgba(30,10,14,.55);backdrop-filter:blur(3px);padding:20px}
   #zoom.open{display:flex}
+  .pwbox{width:min(380px,86vw)}
+  .pwbox h3{margin:0 0 6px;color:var(--brand)}
+  .pwbox .pwhint{font-size:13px;color:#666;margin:0 0 4px}
+  .pwbox label{display:block;font-size:13px;margin-top:10px;color:#444}
+  .pwbox input{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;margin-top:4px;box-sizing:border-box}
+  .pwerr{min-height:20px;margin:10px 0;font-size:14px;color:#b32424}
+  .pwerr.ok{color:#177a3a}
   .zbox{position:relative;background:#fff;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.35);max-width:min(1100px,96vw);max-height:92vh;overflow:auto;padding:46px 22px 22px;animation:zin .16s ease-out}
   @keyframes zin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
   .zx{position:absolute;top:8px;right:10px;width:34px;height:34px;border-radius:50%;border:0;background:#f6e6e8;color:var(--brand);font-size:22px;line-height:1;cursor:pointer}
@@ -2417,6 +2428,30 @@ function leaveWelcome(){document.body.classList.remove('welcome')}
   go(0);
   setInterval(function(){if(document.hidden||!document.body.classList.contains('welcome'))return;go(n+1)},4500);
 })();
+function openPw(){
+  var z=document.getElementById('zoom'),b=document.getElementById('zbody');
+  b.innerHTML='<div class="pwbox"><h3>Change password</h3><p class="pwhint">Use at least 8 characters. Other devices where you are logged in will be logged out.</p>'
+   +'<label>Current password</label><input id="pw0" type="password" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')savePw()">'
+   +'<label>New password</label><input id="pw1" type="password" autocomplete="new-password" onkeydown="if(event.key===\'Enter\')savePw()">'
+   +'<label>Repeat new password</label><input id="pw2" type="password" autocomplete="new-password" onkeydown="if(event.key===\'Enter\')savePw()">'
+   +'<div id="pwerr" class="pwerr"></div><button type="button" class="btn" id="pwgo" onclick="savePw()">Save password</button></div>';
+  z.classList.add('open');
+  setTimeout(function(){var x=document.getElementById('pw0');if(x)x.focus()},60);
+}
+async function savePw(){
+  var e=document.getElementById('pwerr'),g=document.getElementById('pwgo'),a=document.getElementById('pw0').value,n=document.getElementById('pw1').value,m=document.getElementById('pw2').value;
+  e.className='pwerr';e.textContent='';
+  if(!a||!n){e.textContent='Please fill all the fields';return}
+  if(n!==m){e.textContent='The two new passwords are not the same';return}
+  g.disabled=true;
+  try{
+    var r=await fetch('/api/me/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({current:a,new:n})});
+    var j=await r.json().catch(function(){return{}});
+    if(r.ok){e.className='pwerr ok';e.textContent='Password changed';setTimeout(zoomClose,1200);return}
+    e.textContent=j.detail||'Could not change the password';
+  }catch(_){e.textContent='Cannot connect to server'}
+  g.disabled=false;
+}
 function zoomClose(){var z=document.getElementById('zoom');z.classList.remove('open');document.getElementById('zbody').innerHTML=''}
 (function(){
   var lc=document.getElementById('lcol');if(!lc)return;
