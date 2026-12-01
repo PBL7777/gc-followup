@@ -566,6 +566,11 @@ def user_from_token(token):
     return row["username"]
 
 
+# The pages are small and change with every update: make browsers re-check them on every visit
+# (a cheap "not modified" answer when nothing changed), so staff always get the newest version without Ctrl+F5.
+_NOCACHE = {"Cache-Control": "no-cache"}
+
+
 def _must_change(username):
     """True when the person still has to choose their own password (temporary password set by the admin)."""
     try:
@@ -596,12 +601,12 @@ def home(session: str = Cookie(default=None)):
         return RedirectResponse("/login")
     if _must_change(u):
         return RedirectResponse("/login?change=1")
-    return FileResponse(os.path.join(BASE, "index.html"))
+    return FileResponse(os.path.join(BASE, "index.html"), headers=_NOCACHE)
 
 
 @app.get("/login")
 def login_page():
-    return FileResponse(os.path.join(BASE, "login.html"))
+    return FileResponse(os.path.join(BASE, "login.html"), headers=_NOCACHE)
 
 
 class Login(BaseModel):
@@ -861,7 +866,7 @@ def team_page(session: str = Cookie(default=None)):
         return RedirectResponse("/login?change=1")
     if user_info(u)["role"] != "admin":
         return RedirectResponse("/")
-    return FileResponse(os.path.join(BASE, "team.html"))
+    return FileResponse(os.path.join(BASE, "team.html"), headers=_NOCACHE)
 
 
 @app.get("/api/team")
